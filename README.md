@@ -1,0 +1,66 @@
+# monkeytype.nvim
+
+Practice typing in a floating Neovim window. The word list and short passages are original, and tests run offline. This independent plugin has no affiliation with Monkeytype.
+
+![A custom passage in progress](docs/typing.png)
+
+## Try it
+
+Use Neovim 0.10 or later. From the repository root, run
+
+```sh
+nix develop -c nvim --clean --cmd 'set rtp^=.' +Monkeytype
+```
+
+For a permanent installation, place this checkout in your Neovim package directory (for example, `~/.local/share/nvim/site/pack/local/start/monkeytype.nvim`). Run `:Monkeytype`. No setup or runtime dependencies are required beyond Neovim.
+
+## Controls
+
+| Key          | Action                                                            |
+| ------------ | ----------------------------------------------------------------- |
+| Left / Right | Choose time, words, quote, custom or zen                          |
+| Up / Down    | Cycle 15 / 30 / 60 / 120 seconds or 10 / 25 / 50 / 100 words      |
+| F2           | Enter a duration or count (1–10000), or enter a custom passage    |
+| F5 / F6      | Toggle punctuation / numbers for generated words                  |
+| Space        | Submit the current word, including any mistakes                   |
+| Backspace    | Undo one character, even across a word boundary                   |
+| Enter        | Submit a word, finish zen, or retry the same test from results    |
+| Tab          | Start fresh with the current settings                             |
+| F4           | Show or hide the last eight runs before typing or after finishing |
+| Esc          | Close                                                             |
+
+Choose settings before typing. The clock starts on the first printable non-space character. The final matching word finishes automatically. Use Enter to submit a final word with errors. Zen accepts free typing. Custom text collapses whitespace between words. Input uses buffer-local Normal mode mappings for printable ASCII and additional characters in the custom passage. Complex graphemes, IMEs and pasted input are unsupported. Use at least 60 columns and 22 rows for all hints.
+
+In the night palette, white means correct, pink means wrong, shaded pink marks extra characters, and underlined gold marks skipped letters. The mint cell tracks the next character.
+
+![Results from the same terminal session](docs/results.png)
+
+WPM counts retained correct characters and separators after matching words at five characters per word. Raw speed counts all typing including corrected mistakes and submitted spaces. Accuracy counts wrong keys and premature word submissions against all typing. The error totals describe the final text. Consistency is 100 times one minus the coefficient of variation of sampled raw speeds, floored at zero. The graph samples raw WPM by second and includes a final partial interval with input. WPM and raw WPM use a minimum duration of one second.
+
+## Optional configuration
+
+```lua
+require("monkeytype").setup({
+  mode = "time",
+  time = 30,
+  words = 25,
+  text = "Bring your own words",
+  punctuation = false,
+  numbers = false,
+  history = true,
+  theme = "night",
+})
+```
+
+Use `"paper"` for a light theme or pass seven hex colors in order for background, muted text, correct text, accent, mistakes, extra background and missing letters. History appends scores and timestamps to `vim.fn.stdpath("data") .. "/monkeytype.jsonl"`. It excludes typed text. Set `history = false` to disable it.
+
+## Development
+
+```sh
+nix develop -c skills install --frozen-lockfile
+nix develop -c nvim --clean --headless --cmd 'set rtp^=.' -c 'runtime plugin/monkeytype.lua' -l tests/run.lua
+nix fmt
+nix flake check
+```
+
+The first command restores the optional project skills from their lock. Check local skill edits before restoring. Treefmt runs nixfmt, StyLua and Prettier for Nix, Lua and Markdown. Generated locks, downloaded skills, vendor files, environment files, build outputs and PNG captures are excluded. The license is plain text and there are no extensionless scripts. Screenshots are rendered from tmux terminal captures.
