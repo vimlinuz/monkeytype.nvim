@@ -1,4 +1,4 @@
-local M = { names = { "en1k" } }
+local M = { names = { "en1k", "en5k" } }
 local cache = {}
 function M.get(name)
 	name = name or "en1k"
