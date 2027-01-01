@@ -58,6 +58,20 @@ function M.key(t, c, now)
 		return
 	end
 	local a = t.input[t.index]
+	if c == "delete_word" then
+		if #a == 0 and t.index > 1 then
+			table.remove(t.input)
+			t.index = t.index - 1
+			a = t.input[t.index]
+		end
+		if #a > 0 then
+			local class = vim.fn.charclass(a[#a])
+			repeat
+				table.remove(a)
+			until #a == 0 or vim.fn.charclass(a[#a]) ~= class
+		end
+		return
+	end
 	if c == "bs" then
 		if #a > 0 then
 			table.remove(a)

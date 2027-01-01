@@ -59,19 +59,20 @@ require("monkeytype").setup({
 
 Choose options before typing or from results. Changing an option starts a fresh prompt. During a run the timer continues even if you stop typing.
 
-| Key          | Action                                                                            |
-| ------------ | --------------------------------------------------------------------------------- |
-| Left / Right | Cycle backward / forward through modes                                            |
-| Up / Down    | Cycle time or word presets, passage length or programming language                |
-| F2           | Enter whole seconds, a word count or a custom passage in the corresponding mode   |
-| F3 / F7      | Cycle dictionary / toggle adaptive practice in time and words                     |
-| F5 / F6      | Toggle punctuation / numbers for generated prompts                                |
-| Space        | Submit a nonempty word, including mistakes. Repeated spaces are ignored           |
-| Backspace    | Remove a character or return to the previous word from an empty word              |
-| Enter        | Submit like Space, finish a started zen run or retry the same prompt from results |
-| Tab          | Discard the run and start fresh with the current options                          |
-| F4           | Toggle local history before typing or after finishing, if enabled                 |
-| Esc / Ctrl-C | Close the window                                                                  |
+| Key          | Action                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| Left / Right | Cycle backward / forward through modes                                                     |
+| Up / Down    | Cycle time or word presets, passage length or programming language                         |
+| F2           | Enter whole seconds, a word count or a custom passage in the corresponding mode            |
+| F3 / F7      | Cycle dictionary / toggle adaptive practice in time and words                              |
+| F5 / F6      | Toggle punctuation / numbers for generated prompts                                         |
+| Space        | Submit a nonempty word, including mistakes. Repeated spaces are ignored                    |
+| Ctrl-W       | Delete a partial word or, after Space, the preceding word. Punctuation deletes separately. |
+| Backspace    | Remove a character or return to the previous word from an empty word                       |
+| Enter        | Submit like Space, finish a started zen run or retry the same prompt from results          |
+| Tab          | Discard the run and start fresh with the current options                                   |
+| F4           | Toggle local history before typing or after finishing, if enabled                          |
+| Esc / Ctrl-C | Close the window                                                                           |
 
 ### Modes
 
@@ -183,7 +184,7 @@ The caret moves immediately in whole terminal cells. Eligible adjacent steps fad
 
 - **WPM** counts retained matching characters, including those in partially correct words, plus one separator after each fully matched word you advance past. Five characters equal one word.
 - **Raw WPM** counts all accepted characters and word submissions, including corrected mistakes. Both speeds use at least one second of elapsed time.
-- **Accuracy** is the percentage of accepted inputs without mistakes. Each wrong or extra character and each early submission of a short word counts as one mistake. Backspace removes text without erasing previous attempts from accuracy or raw speed.
+- **Accuracy** is the percentage of accepted inputs without mistakes. Each wrong or extra character and each early submission of a short word counts as one mistake. Backspace and Ctrl-W remove text without erasing previous attempts from accuracy or raw speed.
 - **Wrong, extra and missing** describe the final text. Missing counts skipped letters in submitted words. An unfinished word at timeout adds no missing letters. Correcting every typo can leave zero errors with accuracy below 100%.
 - **Consistency** measures raw speed stability. It uses one-second samples and a final partial interval with input. The score is `100 × max(0, 1 − standard deviation / mean)`. A zero mean scores zero.
 

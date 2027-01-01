@@ -501,6 +501,9 @@ function M.open()
 	map("<Tab>", function()
 		reset(false)
 	end)
+	map("<C-w>", function()
+		tick("delete_word")
+	end)
 	map("<BS>", function()
 		tick("bs")
 	end)
@@ -593,7 +596,7 @@ function M.open()
 			o[o.mode] = tonumber(value)
 		end
 	end)
-	for _, key in ipairs({ "<C-w>", "<C-v>", "<C-a>", "<C-x>", "<C-o>", "<C-r>", "<C-g>", "<C-z>", "<C-d>", "<C-u>" }) do
+	for _, key in ipairs({ "<C-v>", "<C-a>", "<C-x>", "<C-o>", "<C-r>", "<C-g>", "<C-z>", "<C-d>", "<C-u>" }) do
 		map(key, function() end)
 	end
 	map("<C-c>", close)
