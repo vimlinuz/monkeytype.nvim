@@ -3,6 +3,7 @@ local engine = require("monkeytype.test")
 local charts = require("monkeytype.charts")
 local M = {}
 local defaults = {
+	quote_length = "short",
 	recent = 10,
 	dictionary = "en1k",
 	mode = "time",
@@ -39,6 +40,7 @@ local function history()
 end
 function M.setup(opts)
 	local candidate = vim.tbl_deep_extend("force", defaults, opts or {})
+	assert(vim.tbl_contains(engine.lengths, candidate.quote_length), "Unknown quote length")
 	assert(
 		type(candidate.recent) == "number"
 			and candidate.recent % 1 == 0
@@ -169,6 +171,8 @@ local function draw(s)
 					{ "    punctuation", o.punctuation and "Accent" or "Muted" },
 					{ "    123", o.numbers and "Accent" or "Muted" },
 				})
+			elseif o.mode == "quote" then
+				label(math.max(2, mid - 5), "↑ ↓ length   " .. o.quote_length, "Text")
 			elseif o.mode == "custom" and not t.start then
 				label(math.max(2, mid - 5), "F2  edit text")
 			end
@@ -498,6 +502,8 @@ function M.open()
 		option(d == 1 and "<Up>" or "<Down>", function()
 			if o.mode == "time" or o.mode == "words" then
 				o[o.mode] = cycle(o.mode == "time" and { 15, 30, 60, 120 } or { 10, 25, 50, 100 }, o[o.mode], d)
+			elseif o.mode == "quote" then
+				o.quote_length = cycle(engine.lengths, o.quote_length, d)
 			end
 		end)
 	end

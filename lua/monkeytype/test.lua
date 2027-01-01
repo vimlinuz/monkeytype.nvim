@@ -1,10 +1,10 @@
 local M = {}
 local pools = require("monkeytype.pools")
-local quotes = {
-	"The kettle clicks. Outside the window, rain writes its own small alphabet.",
-	"At low tide we found a second path home, paved with shells and lit by the moon.",
-	"Leave a little room in the margin for the idea that arrives tomorrow.",
-}
+M.lengths = { "short", "medium", "long" }
+local function passage(length)
+	local choices = pools.lines(length or "short")
+	return choices[math.random(#choices)]
+end
 function M.new(opt)
 	local t = { opt = vim.deepcopy(opt), words = {}, input = { {} }, index = 1, hits = 0, mistakes = 0, samples = {} }
 	t.bases = {}
@@ -21,7 +21,7 @@ function M.new(opt)
 		table.insert(t.words, vim.fn.split(word, "\\zs"))
 	end
 	if opt.mode == "quote" or opt.mode == "custom" then
-		for word in (opt.mode == "quote" and quotes[math.random(#quotes)] or opt.text):gmatch("%S+") do
+		for word in (opt.mode == "quote" and passage(opt.quote_length) or opt.text):gmatch("%S+") do
 			table.insert(t.words, vim.fn.split(word, "\\zs"))
 		end
 	elseif opt.mode ~= "zen" then

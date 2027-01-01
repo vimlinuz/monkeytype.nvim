@@ -10,3 +10,5 @@ Sources in counting order, from Project Gutenberg plain-text transcriptions, wit
 - Charles Dickens, [A Tale of Two Cities](https://www.gutenberg.org/ebooks/98) and [Great Expectations](https://www.gutenberg.org/ebooks/1400)
 
 The underlying works are public domain in the United States. The plugin's original selection and arrangement are distributed under the repository license.
+
+The 300 literary passages in short, medium and long are complete paragraphs from the Austen source above, with whitespace and typography simplified for keyboard input. The three additional short passages are original to this plugin.

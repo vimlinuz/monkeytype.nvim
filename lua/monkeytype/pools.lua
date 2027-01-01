@@ -1,5 +1,9 @@
 local M = { names = { "en1k", "en5k", "en10k" } }
 local cache = {}
+function M.lines(key)
+	local path = vim.api.nvim_get_runtime_file("data/" .. key .. ".txt", false)[1]
+	return vim.fn.readfile(assert(path, "Missing practice data " .. key))
+end
 function M.get(name)
 	name = name or "en1k"
 	if cache[name] then
@@ -7,8 +11,7 @@ function M.get(name)
 	end
 	local words = {}
 	for _, key in ipairs(M.names) do
-		local path = vim.api.nvim_get_runtime_file("data/" .. key .. ".txt", false)[1]
-		vim.list_extend(words, vim.fn.readfile(assert(path, "Missing dictionary " .. key)))
+		vim.list_extend(words, M.lines(key))
 		if key == name then
 			cache[name] = words
 			return words
