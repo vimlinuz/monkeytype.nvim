@@ -16,4 +16,19 @@ function M.get(name)
 	end
 	error("Unknown dictionary")
 end
+-- Walk at most one full cycle, even when the pool barely exceeds the window.
+function M.pick(bank, previous, recent)
+	local blocked = {}
+	for i = #previous, math.max(1, #previous - math.min(recent, #bank - 1) + 1), -1 do
+		blocked[previous[i]] = true
+	end
+	local first = math.random(#bank)
+	for offset = 0, #bank - 1 do
+		local word = bank[(first + offset - 1) % #bank + 1]
+		if not blocked[word] then
+			return word
+		end
+	end
+	return bank[first]
+end
 return M

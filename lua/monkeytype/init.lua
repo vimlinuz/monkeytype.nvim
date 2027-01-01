@@ -3,6 +3,7 @@ local engine = require("monkeytype.test")
 local charts = require("monkeytype.charts")
 local M = {}
 local defaults = {
+	recent = 10,
 	dictionary = "en1k",
 	mode = "time",
 	time = 30,
@@ -38,6 +39,13 @@ local function history()
 end
 function M.setup(opts)
 	local candidate = vim.tbl_deep_extend("force", defaults, opts or {})
+	assert(
+		type(candidate.recent) == "number"
+			and candidate.recent % 1 == 0
+			and candidate.recent >= 0
+			and candidate.recent <= 100,
+		"Expected recent from 0 to 100"
+	)
 	assert(vim.tbl_contains(require("monkeytype.pools").names, candidate.dictionary), "Unknown dictionary")
 	assert(type(candidate.graphs) == "table", "Expected a graphs table")
 	for key in pairs(defaults.graphs) do
@@ -353,6 +361,7 @@ function M.open()
 		s.test = engine.new(o)
 		if retry then
 			s.test.words = old.words
+			s.test.bases = old.bases
 		end
 		s.result, s.history, s.failed = nil, nil, nil
 		s.last = 0
