@@ -4,15 +4,17 @@ Practice typing in a floating Neovim window. The word list and short passages ar
 
 ![A custom passage in progress](docs/typing.png)
 
+[Watch a 15-second terminal recording](docs/preview.mp4)
+
 ## Try it
 
 Use Neovim 0.10 or later. From the repository root, run
 
 ```sh
-nix develop -c nvim --clean --cmd 'set rtp^=.' +Monkeytype
+nix develop -c nvim --clean -i NONE --cmd 'set rtp^=. termguicolors' +"lua require('monkeytype').setup({history=false})" +Monkeytype
 ```
 
-For a permanent installation, place this checkout in your Neovim package directory (for example, `~/.local/share/nvim/site/pack/local/start/monkeytype.nvim`). Run `:Monkeytype`. No setup or runtime dependencies are required beyond Neovim.
+This preview disables history. For a permanent installation, place this checkout in your Neovim package directory (for example, `~/.local/share/nvim/site/pack/local/start/monkeytype.nvim`). Run `:Monkeytype`. No setup or runtime dependencies are required beyond Neovim.
 
 ## Controls
 
@@ -29,13 +31,15 @@ For a permanent installation, place this checkout in your Neovim package directo
 | F4           | Show or hide the last eight runs before typing or after finishing |
 | Esc          | Close                                                             |
 
-Choose settings before typing. The clock starts on the first printable non-space character. The final matching word finishes automatically. Use Enter to submit a final word with errors. Zen accepts free typing. Custom text collapses whitespace between words. Input uses buffer-local Normal mode mappings for printable ASCII and additional characters in the custom passage. Complex graphemes, IMEs and pasted input are unsupported. Use at least 60 columns and 22 rows for all hints.
+Choose settings before typing. The clock starts on the first printable non-space character. The final matching word finishes automatically. Use Enter to submit a final word with errors. Zen accepts free typing. Custom text collapses whitespace between words. Input uses buffer-local Normal mode mappings for printable ASCII and additional characters in the custom passage. Complex graphemes, IMEs and pasted input are unsupported. The compact layout needs 40 columns and 15 rows. Use at least 60 columns and 22 rows for all hints.
 
 In the night palette, white means correct, pink means wrong, shaded pink marks extra characters, and underlined gold marks skipped letters. The mint cell tracks the next character.
 
 ![Results from the same terminal session](docs/results.png)
 
-WPM counts retained correct characters and separators after matching words at five characters per word. Raw speed counts all typing including corrected mistakes and submitted spaces. Accuracy counts wrong keys and premature word submissions against all typing. The error totals describe the final text. Consistency is 100 times one minus the coefficient of variation of sampled raw speeds, floored at zero. The graph samples raw WPM by second and includes a final partial interval with input. WPM and raw WPM use a minimum duration of one second.
+WPM counts retained correct characters and separators after matching words at five characters per word. Raw speed counts all typing including corrected mistakes and submitted spaces. Accuracy counts wrong keys and premature word submissions against all typing. The error totals describe the final text. Consistency is 100 times one minus the coefficient of variation of sampled raw speeds, floored at zero. Consistency uses one-second raw speed samples and a final partial interval with input. WPM and raw WPM use a minimum duration of one second.
+
+The mint chart shows cumulative WPM from zero to the highest sampled WPM. Gold shows cumulative accuracy from 0 to 100%. Read both from left to right. Each half-second bucket updates as you type. Long runs are resampled to fit, and results expand the timeline to the available width. Chart data stays in memory for the current run.
 
 ## Optional configuration
 
@@ -48,9 +52,12 @@ require("monkeytype").setup({
   punctuation = false,
   numbers = false,
   history = true,
+  smooth = true,
   theme = "night",
 })
 ```
+
+The caret moves immediately in whole terminal cells. The previous cell fades for about 54 ms on adjacent steps. New input cancels the fade, and wrapping and resizing snap into place. Set `smooth = false` for instant movement without a trail.
 
 Use `"paper"` for a light theme or pass seven hex colors in order for background, muted text, correct text, accent, mistakes, extra background and missing letters. History appends scores and timestamps to `vim.fn.stdpath("data") .. "/monkeytype.jsonl"`. It excludes typed text. Set `history = false` to disable it.
 
@@ -63,4 +70,4 @@ nix fmt
 nix flake check
 ```
 
-The first command restores the optional project skills from their lock. Check local skill edits before restoring. Treefmt runs nixfmt, StyLua and Prettier for Nix, Lua and Markdown. Generated locks, downloaded skills, vendor files, environment files, build outputs and PNG captures are excluded. The license is plain text and there are no extensionless scripts. Screenshots are rendered from tmux terminal captures.
+The first command restores the optional project skills from their lock. Check local skill edits before restoring. Treefmt runs nixfmt, StyLua and Prettier for Nix, Lua and Markdown. Generated locks, downloaded skills, vendor files, environment files, build outputs and PNG captures are excluded. The license is plain text and there are no extensionless scripts. Screenshots and video are rendered from tmux terminal captures. The terminal’s hardware cursor is absent from those captures.
