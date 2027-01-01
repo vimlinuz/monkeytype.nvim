@@ -1,8 +1,5 @@
 local M = {}
-local bank = vim.split(
-	"amber bridge candle dusk echo forest garden hill island jade kite linen moon north ocean pine quiet rain stone trail under valley wind year zero across blue carry drift early find gentle home into jump keep light move near open paper river soft turn until view warm your above between cloud draw every field green hold just know long make night over path rise small tree voice water again bright clear deep even from grow here last more once place read slow through where like the and a to of in we can at on this with as is it out new",
-	" "
-)
+local pools = require("monkeytype.pools")
 local quotes = {
 	"The kettle clicks. Outside the window, rain writes its own small alphabet.",
 	"At low tide we found a second path home, paved with shells and lit by the moon.",
@@ -11,6 +8,7 @@ local quotes = {
 function M.new(opt)
 	local t = { opt = vim.deepcopy(opt), words = {}, input = { {} }, index = 1, hits = 0, mistakes = 0, samples = {} }
 	local function append()
+		local bank = pools.get(opt.dictionary)
 		local word = bank[math.random(#bank)]
 		if opt.numbers and math.random(5) == 1 then
 			word = tostring(math.random(999))

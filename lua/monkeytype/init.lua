@@ -3,6 +3,7 @@ local engine = require("monkeytype.test")
 local charts = require("monkeytype.charts")
 local M = {}
 local defaults = {
+	dictionary = "en1k",
 	mode = "time",
 	time = 30,
 	words = 25,
@@ -37,6 +38,7 @@ local function history()
 end
 function M.setup(opts)
 	local candidate = vim.tbl_deep_extend("force", defaults, opts or {})
+	assert(vim.tbl_contains(require("monkeytype.pools").names, candidate.dictionary), "Unknown dictionary")
 	assert(type(candidate.graphs) == "table", "Expected a graphs table")
 	for key in pairs(defaults.graphs) do
 		assert(type(candidate.graphs[key]) == "boolean", "Expected boolean graphs." .. key)
