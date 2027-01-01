@@ -2,9 +2,13 @@
 
 Practice typing in a floating Neovim window. The word list and short passages are original, and tests run offline. This independent plugin has no affiliation with Monkeytype.
 
-![A custom passage in progress](docs/typing.png)
+## Demo
 
-[Watch a 15-second terminal recording](docs/preview.mp4)
+[![Watch a typing test with a mint caret, live WPM and accuracy charts](docs/typing.png)](docs/demos/typing.mp4)
+
+[Watch the full test](docs/demos/typing.mp4) (15 seconds, silent). Follow the caret as three typos are corrected with Backspace, then compare speed and accuracy on the results screen.
+
+[See how uncorrected mistakes are scored](docs/demos/errors.mp4) (15 seconds, silent). This run ends with one wrong, one extra and one missing character.
 
 ## Try it
 
