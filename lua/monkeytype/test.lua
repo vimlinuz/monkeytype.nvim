@@ -10,7 +10,7 @@ function M.new(opt)
 	local t = { opt = vim.deepcopy(opt), words = {}, input = { {} }, index = 1, hits = 0, mistakes = 0, samples = {} }
 	t.bases = {}
 	local function append()
-		local bank = pools.get(opt.dictionary)
+		local bank = opt.dictionary == "local" and opt._words or pools.get(opt.dictionary)
 		local word = pools.pick(bank, t.bases, opt.recent or 10)
 		if opt.numbers and math.random(5) == 1 then
 			word = tostring(math.random(999))

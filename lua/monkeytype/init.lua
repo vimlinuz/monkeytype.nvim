@@ -51,7 +51,14 @@ function M.setup(opts)
 			and candidate.recent <= 100,
 		"Expected recent from 0 to 100"
 	)
-	assert(vim.tbl_contains(pools.names, candidate.dictionary), "Unknown dictionary")
+	candidate._words, candidate._chars = nil, nil
+	if candidate.word_list ~= nil then
+		candidate._words, candidate._chars = pools.load(candidate.word_list)
+	end
+	assert(
+		vim.tbl_contains(pools.names, candidate.dictionary) or (candidate.dictionary == "local" and candidate._words),
+		"Unknown dictionary or missing word_list"
+	)
 	assert(type(candidate.graphs) == "table", "Expected a graphs table")
 	for key in pairs(defaults.graphs) do
 		assert(type(candidate.graphs[key]) == "boolean", "Expected boolean graphs." .. key)
@@ -459,7 +466,7 @@ function M.open()
 	end
 	local function unicode()
 		local seen = {}
-		local alphabet = "áéíóúüñàâçèêëîïôùûÿœäößÄÖÜ" .. o.text
+		local alphabet = "áéíóúüñàâçèêëîïôùûÿœäößÄÖÜ" .. o.text .. (o._chars or "")
 		for _, c in ipairs(vim.fn.split(alphabet, "\\zs")) do
 			if #c > 1 and not seen[c] then
 				seen[c] = true
@@ -526,7 +533,11 @@ function M.open()
 	end
 	option("<F3>", function()
 		if o.mode == "words" or o.mode == "time" then
-			o.dictionary = cycle(pools.names, o.dictionary, 1)
+			local names = vim.deepcopy(pools.names)
+			if o._words then
+				table.insert(names, "local")
+			end
+			o.dictionary = cycle(names, o.dictionary, 1)
 		end
 	end)
 	option("<F5>", function()
