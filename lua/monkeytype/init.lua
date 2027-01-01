@@ -188,7 +188,7 @@ local function draw(s)
 					"Accent"
 				)
 				line(math.max(2, mid - 5), {
-					{ tostring(o[o.mode]) .. (timed and "s" or " words"), "Text" },
+					{ tostring(o[o.mode]) .. (timed and "s" or o.words == 1 and " word" or " words"), "Text" },
 					{ "  punctuation", o.punctuation and "Accent" or "Muted" },
 					{ "  123", o.numbers and "Accent" or "Muted" },
 				})
@@ -295,6 +295,9 @@ local function draw(s)
 		api.nvim_buf_set_extmark(s.buf, s.ns, m[1], m[2], { end_col = m[3], hl_group = "Stride" .. m[4] })
 	end
 	api.nvim_win_set_cursor(s.win, { cy, cx })
+	if api.nvim_get_current_win() == s.win then
+		vim.fn.winrestview({ topline = 1, leftcol = 0 })
+	end
 	if o.smooth and t.start and not s.result and width >= 36 then
 		local prior = s.previous
 		s.previous = cx
@@ -575,7 +578,11 @@ function M.open()
 		if not text and o.mode ~= "time" and o.mode ~= "words" then
 			return
 		end
+		local before = vim.fn.histnr("input")
 		local ok, value = pcall(vim.fn.input, text and "Text: " or o.mode .. " (1–10000): ")
+		if text and ok and vim.fn.histnr("input") > before and vim.fn.histget("input", -1) == value then
+			vim.fn.histdel("input", -1)
+		end
 		if not ok then
 			return
 		end
