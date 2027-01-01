@@ -42,4 +42,66 @@ assert(vim.wait(1800, function()
 	return has("FINISH")
 end))
 keys("<Esc>")
+
+local api = vim.api
+local function resize(w, h)
+	vim.o.columns, vim.o.lines = w, h
+	api.nvim_exec_autocmds("VimResized", {})
+end
+local function fits()
+	for _, line in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do
+		assert(vim.fn.strdisplaywidth(line) <= api.nvim_win_get_width(0), line)
+	end
+end
+local timers = {}
+local new_timer = vim.uv.new_timer
+vim.uv.new_timer = function(...)
+	local handle = new_timer(...)
+	table.insert(timers, handle)
+	return handle
+end
+plugin.setup({ mode = "custom", text = string.rep("a", 35) .. " end", history = false })
+plugin.open()
+vim.uv.new_timer = new_timer
+resize(40, 15)
+fits()
+keys(string.rep("a", 31))
+assert(has("WPM") and has("100% ACC"))
+fits()
+assert(api.nvim_win_get_cursor(0)[2] == 4)
+keys("<BS><BS>")
+assert(api.nvim_win_get_cursor(0)[2] == 32)
+resize(30, 12)
+assert(has("Resize"))
+resize(40, 15)
+keys("aaaaaa en")
+assert(timers[1]:is_active())
+keys("d")
+assert(has("FINISH") and has("100% ACC"))
+fits()
+keys("<CR>aa<Esc>")
+vim.wait(120)
+assert(#timers == 2 and timers[1]:is_closing() and timers[2]:is_closing())
+assert(home == api.nvim_get_current_buf())
+plugin.setup({ mode = "zen", smooth = false, history = false })
+plugin.open()
+keys("fast typing<BS>g")
+for _, mark in ipairs(api.nvim_buf_get_extmarks(0, -1, 0, -1, { details = true })) do
+	assert(not (mark[4].hl_group or ""):find("Fade"))
+end
+vim.cmd.close()
+vim.wait(120)
+assert(home == api.nvim_get_current_buf())
+local series = {}
+local charts = require("monkeytype.charts")
+for i = 1, 120 do
+	charts.record(series, { seconds = i / 10, wpm = i, accuracy = 100 - i % 10 })
+end
+assert(#series == 25)
+local rows = {}
+charts.draw(series, 36, 1, 1, function(y, parts)
+	table.insert(rows, parts[1][1])
+end)
+assert(rows[1] == "120 WPM" and rows[3] == "100% ACC")
+assert(vim.fn.strchars(rows[2]) == 15 and rows[2]:sub(-3) == "█")
 print("Tests passed")

@@ -1,8 +1,16 @@
 local api = vim.api
 local engine = require("monkeytype.test")
+local charts = require("monkeytype.charts")
 local M = {}
-local defaults =
-	{ mode = "time", time = 30, words = 25, text = "Bring your own words", theme = "night", history = true }
+local defaults = {
+	mode = "time",
+	time = 30,
+	words = 25,
+	text = "Bring your own words",
+	theme = "night",
+	history = true,
+	smooth = true,
+}
 local config = vim.deepcopy(defaults)
 local modes = { "time", "words", "quote", "custom", "zen" }
 local themes = {
@@ -74,7 +82,7 @@ local function draw(s)
 	end
 	local used = {}
 	local function line(y, parts, left)
-		if not lines[y] or used[y] then
+		if not lines[y] or (used[y] and not left) then
 			return
 		end
 		used[y] = true
@@ -82,7 +90,8 @@ local function draw(s)
 		for _, p in ipairs(parts) do
 			size = size + vim.fn.strdisplaywidth(p[1])
 		end
-		local str = string.rep(" ", left or math.max(0, math.floor((width - size) / 2)))
+		local start = left or math.max(0, math.floor((width - size) / 2))
+		local str = lines[y] .. string.rep(" ", math.max(0, start - vim.fn.strdisplaywidth(lines[y])))
 		for _, p in ipairs(parts) do
 			table.insert(marks, { y - 1, #str, #str + #p[1], p[2] })
 			str = str .. p[1]
@@ -104,43 +113,53 @@ local function draw(s)
 		label(height - 1, "F4  return")
 	elseif s.result then
 		local r = s.result
-		label(mid - 6, "FINISH   /   " .. r.mode .. "   /   " .. string.format("%.1fs", r.seconds), "Accent")
-		label(mid - 4, r.wpm .. " WPM     " .. r.raw .. " raw     " .. r.accuracy .. "% accuracy", "Text")
-		label(mid - 3, r.consistency .. "% consistency")
-		local bars = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" }
-		local peak = 1
-		for _, v in ipairs(t.samples) do
-			peak = math.max(peak, v)
-		end
-		local graph = ""
-		for i = 1, #t.samples, math.max(1, math.ceil(#t.samples / math.max(1, width - 6))) do
-			graph = graph .. bars[1 + math.floor(7 * t.samples[i] / peak)]
-		end
-		label(mid, graph, "Accent")
-		label(mid + 1, "raw speed   /   peak " .. math.floor(peak) .. " wpm")
-		label(mid + 3, r.errors .. " wrong    " .. r.extra .. " extra    " .. r.missing .. " missing", "Wrong")
-		label(height - 1, s.failed and "History write failed" or "Enter retry    Tab new    F4 history    Esc close")
+		local top = math.max(1, mid - 7)
+		label(top, "FINISH   /   " .. r.mode .. "   /   " .. string.format("%.1fs", r.seconds), "Accent")
+		label(top + 1, r.raw .. " raw WPM    " .. r.consistency .. "% consistency", "Text")
+		local h = math.min(5, height - top - 7)
+		charts.draw(s.series, width, top + 3, h, line, true)
+		label(top + 4 + h, string.format("0 → %.1f s   ·   0.5 s samples", r.seconds))
+		label(
+			top + 5 + h,
+			r.errors .. " wrong    " .. r.extra .. " extra    " .. r.missing .. " missing",
+			r.errors + r.extra + r.missing > 0 and "Wrong" or "Text"
+		)
+		label(
+			height,
+			s.failed and "History write failed"
+				or (width < 50 or not o.history) and "Enter retry   Tab new   Esc close"
+				or "Enter retry    Tab new    F4 history    Esc close"
+		)
 	else
-		local bar = {}
-		for _, m in ipairs(modes) do
-			table.insert(bar, { (o.mode == m and "•" or " ") .. m .. " ", o.mode == m and "Accent" or "Muted" })
+		if not t.start then
+			local bar = {}
+			for _, m in ipairs(modes) do
+				table.insert(bar, { (o.mode == m and "•" or " ") .. m .. " ", o.mode == m and "Accent" or "Muted" })
+			end
+			line(math.max(1, mid - 7), bar)
+			local timed = o.mode == "time"
+			if timed or o.mode == "words" then
+				line(math.max(2, mid - 5), {
+					{ tostring(o[o.mode]) .. (timed and "s" or " words"), "Text" },
+					{ "    punctuation", o.punctuation and "Accent" or "Muted" },
+					{ "    123", o.numbers and "Accent" or "Muted" },
+				})
+			elseif o.mode == "custom" and not t.start then
+				label(math.max(2, mid - 5), "F2  edit text")
+			end
 		end
-		line(math.max(1, mid - 7), bar)
 		local timed = o.mode == "time"
-		if timed or o.mode == "words" then
-			line(math.max(2, mid - 5), {
-				{ tostring(o[o.mode]) .. (timed and "s" or " words"), "Text" },
-				{ "    punctuation", o.punctuation and "Accent" or "Muted" },
-				{ "    123", o.numbers and "Accent" or "Muted" },
-			})
-		elseif o.mode == "custom" and not t.start then
-			label(math.max(2, mid - 5), "F2  edit text")
-		end
 		local elapsed = t.start and now() - t.start or 0
 		local progress = timed and math.ceil(math.max(0, o.time - elapsed)) .. "s"
 			or o.mode == "zen" and math.floor(elapsed) .. "s"
 			or t.index .. " / " .. #t.words
-		label(mid - 3, progress .. (elapsed >= 1 and "    " .. engine.stats(t, now()).wpm .. " wpm" or ""), "Accent")
+		if t.start then
+			local h = math.min(3, mid - 5)
+			charts.draw(s.series, width, mid - 3 - h - 1, h, line)
+			label(mid - 3, progress .. "   ·   " .. string.format("%.1f s elapsed", elapsed), "Text")
+		else
+			label(mid - 3, progress, "Accent")
+		end
 		local rows = { {} }
 		local col, bytes = 0, 0
 		local limit = math.max(2, width - 6)
@@ -164,7 +183,7 @@ local function draw(s)
 			local n = math.max(#a, #w)
 			if col > 0 and col + n + 1 > limit then
 				newline()
-			elseif col > 0 then
+			elseif col > 0 and not (i == t.index + 1 and #t.input[t.index] >= #(t.words[t.index] or {})) then
 				push(" ", "Muted")
 			end
 			for j = 1, n + 1 do
@@ -195,13 +214,17 @@ local function draw(s)
 		end
 		cy, cx = mid, 3 + caret[2]
 		label(
-			mid + 5,
-			t.start and (zen and "Enter finish" or "Backspace correct    Enter submit word")
+			math.min(mid + 5, height - 1),
+			zen and t.start and "Enter finish"
+				or width < 56 and (t.start and "Backspace undo   Enter submit" or "← → mode   ↑ ↓ preset   F2 edit")
+				or t.start and "Backspace correct    Enter submit word"
 				or "← → mode   ↑ ↓ preset   F2 edit   F5 marks   F6 digits"
 		)
 		label(
-			mid + 7,
-			(t.start or not o.history) and "Tab restart    Esc close" or "Tab restart    F4 history    Esc close"
+			math.min(mid + 7, height),
+			width < 40 and "Tab restart   Esc close"
+				or (t.start or not o.history) and "Tab restart    Esc close"
+				or "Tab restart    F4 history    Esc close"
 		)
 	end
 	api.nvim_buf_set_lines(s.buf, 0, -1, false, lines)
@@ -210,6 +233,49 @@ local function draw(s)
 		api.nvim_buf_set_extmark(s.buf, s.ns, m[1], m[2], { end_col = m[3], hl_group = "Stride" .. m[4] })
 	end
 	api.nvim_win_set_cursor(s.win, { cy, cx })
+	if o.smooth and t.start and not s.result and width >= 36 then
+		local prior = s.previous
+		s.previous = cx
+		if prior and math.abs(prior - cx) == 1 then
+			local mark
+			for _, m in ipairs(marks) do
+				if m[1] == cy - 1 and m[2] == prior and (m[4] == "Text" or m[4] == "Muted") then
+					mark = m
+					break
+				end
+			end
+			if mark then
+				local generation = s.frame
+				local id
+				local function fade(step)
+					if current ~= s or generation ~= s.frame or not api.nvim_buf_is_valid(s.buf) then
+						return
+					end
+					if step > 3 then
+						api.nvim_buf_del_extmark(s.buf, s.ns, id)
+						return
+					end
+					id = api.nvim_buf_set_extmark(s.buf, s.ns, cy - 1, prior, {
+						id = id,
+						end_col = mark[3],
+						hl_group = "StrideFade" .. step,
+						priority = 200,
+						hl_mode = "combine",
+					})
+					s.fade:start(
+						18,
+						0,
+						vim.schedule_wrap(function()
+							fade(step + 1)
+						end)
+					)
+				end
+				fade(1)
+			end
+		end
+	else
+		s.previous = nil
+	end
 end
 function M.open()
 	if current then
@@ -239,7 +305,20 @@ function M.open()
 	end
 	api.nvim_win_set_hl_ns(s.win, s.ns)
 	api.nvim_set_hl(s.ns, "NormalFloat", { bg = p[1], fg = p[3] })
+	api.nvim_set_hl(s.ns, "StrideAccuracy", { fg = p[7], bg = p[1] })
+	for step = 1, 3 do
+		local bg = "#"
+		for i = 2, 6, 2 do
+			local base, accent = tonumber(p[1]:sub(i, i + 1), 16), tonumber(p[4]:sub(i, i + 1), 16)
+			bg = bg .. string.format("%02x", math.floor(base + (accent - base) * (4 - step) / 9))
+		end
+		api.nvim_set_hl(s.ns, "StrideFade" .. step, { bg = bg })
+	end
+	s.fade = vim.uv.new_timer()
+	s.frame = 0
 	local function render()
+		s.frame = s.frame + 1
+		s.fade:stop()
 		vim.bo[s.buf].modifiable = true
 		draw(s)
 		vim.bo[s.buf].modifiable = false
@@ -252,6 +331,8 @@ function M.open()
 		end
 		s.result, s.history, s.failed = nil, nil, nil
 		s.last = 0
+		s.series = {}
+		s.previous = nil
 		render()
 	end
 	local function close()
@@ -261,6 +342,7 @@ function M.open()
 		current = nil
 		s.timer:stop()
 		s.timer:close()
+		s.fade:close()
 		if api.nvim_win_is_valid(s.win) and api.nvim_win_get_buf(s.win) == s.buf then
 			api.nvim_win_close(s.win, true)
 		end
@@ -289,15 +371,22 @@ function M.open()
 			return
 		end
 		local elapsed = clock - (t.start or clock)
+		if not c and not t.done and math.floor(elapsed * 2) + 1 == #s.series then
+			return
+		end
 		while #t.samples + 1 <= elapsed do
 			table.insert(t.samples, (t.hits - s.last) * 12)
 			s.last = t.hits
+		end
+		if t.start then
+			charts.record(s.series, engine.stats(t, clock))
 		end
 		if t.done then
 			if elapsed > #t.samples and (#t.samples == 0 or t.hits > s.last) then
 				table.insert(t.samples, (t.hits - s.last) * 12 / math.max(0.1, math.max(1, elapsed) - #t.samples))
 			end
 			s.result = engine.stats(t, clock)
+			charts.record(s.series, s.result)
 			if o.history then
 				s.failed = not pcall(function()
 					vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
@@ -423,6 +512,7 @@ function M.open()
 		buffer = s.buf,
 		callback = function()
 			if current == s and api.nvim_win_is_valid(s.win) then
+				s.previous = nil
 				api.nvim_win_set_config(s.win, layout())
 				render()
 			end
