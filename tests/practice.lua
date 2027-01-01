@@ -37,7 +37,7 @@ for n = 1, 15 do
 	end
 end
 local timed = e.new({ mode = "time" })
-for i = 1, 100 do
+for _ = 1, 100 do
 	e.key(timed, "x", 1)
 	e.key(timed, " ", 1)
 end

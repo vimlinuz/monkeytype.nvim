@@ -210,8 +210,13 @@ Each completed test appends a JSON line to `vim.fn.stdpath("data") .. "/monkeyty
 ```sh
 nix develop -c skills install --frozen-lockfile
 nix develop -c nvim --clean --headless --cmd 'set rtp^=.' -c 'runtime plugin/monkeytype.lua' -l tests/run.lua
+nix develop -c luacheck lua plugin tests
+nix develop -c statix check .
+nix develop -c deadnix --fail .
 nix fmt
 nix flake check
 ```
+
+The flake checks include Luacheck for Neovim Lua and tests, Statix for Nix diagnostics and deadnix for unused Nix bindings. Run the individual commands above for faster feedback.
 
 The first command restores the optional project skills from their lock. Check local skill edits before restoring. Treefmt runs nixfmt, StyLua and Prettier for Nix, Lua and Markdown. Generated locks, downloaded skills, vendor files, environment files, build outputs and PNG captures are excluded. The license is plain text and there are no extensionless scripts. Screenshots and video are rendered from tmux terminal captures. The terminal’s hardware cursor is absent from those captures.

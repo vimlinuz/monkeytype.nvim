@@ -129,7 +129,7 @@ for i = 1, 120 do
 end
 assert(#series == 25)
 local rows = {}
-charts.draw(series, 36, 1, 1, function(y, parts)
+charts.draw(series, 36, 1, 1, function(_, parts)
 	table.insert(rows, parts[1][1])
 end, { wpm = true, accuracy = true })
 assert(rows[1] == "120 WPM" and rows[3] == "100% ACC")

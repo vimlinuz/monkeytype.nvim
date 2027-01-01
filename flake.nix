@@ -1,7 +1,9 @@
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-  inputs.treefmt-nix.url = "github:numtide/treefmt-nix";
-  inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    treefmt-nix.url = "github:numtide/treefmt-nix";
+    treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
+  };
   outputs =
     {
       self,
@@ -21,6 +23,25 @@
       formatter = each (system: (fmt system).config.build.wrapper);
       checks = each (system: {
         formatting = (fmt system).config.build.check self;
+        lint =
+          let
+            pkgs = nixpkgs.legacyPackages.${system};
+          in
+          pkgs.runCommand "monkeytype-lint"
+            {
+              nativeBuildInputs = with pkgs; [
+                lua51Packages.luacheck
+                statix
+                deadnix
+              ];
+            }
+            ''
+              cd ${self}
+              luacheck lua plugin tests
+              statix check .
+              deadnix --fail .
+              touch "$out"
+            '';
       });
       devShells = each (
         system:
@@ -32,6 +53,9 @@
             inputsFrom = [ (fmt system).config.build.devShell ];
             packages = with pkgs; [
               neovim
+              lua51Packages.luacheck
+              statix
+              deadnix
               skills
               git
               tmux

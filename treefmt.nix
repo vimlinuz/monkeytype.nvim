@@ -1,8 +1,10 @@
 {
   projectRootFile = "flake.nix";
-  programs.nixfmt.enable = true;
-  programs.stylua.enable = true;
-  programs.prettier.enable = true;
+  programs = {
+    nixfmt.enable = true;
+    stylua.enable = true;
+    prettier.enable = true;
+  };
   settings.global.excludes = [
     "*.lock"
     "skills-lock.json"
