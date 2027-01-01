@@ -3,6 +3,7 @@ local engine = require("monkeytype.test")
 local charts = require("monkeytype.charts")
 local M = {}
 local defaults = {
+	language = "lua",
 	quote_length = "short",
 	recent = 10,
 	dictionary = "en1k",
@@ -16,7 +17,7 @@ local defaults = {
 	graphs = { live = true, results = true, wpm = true, accuracy = true },
 }
 local config = vim.deepcopy(defaults)
-local modes = { "time", "words", "quote", "custom", "zen" }
+local modes = { "time", "words", "code", "quote", "custom", "zen" }
 local themes = {
 	night = { "#151b26", "#738398", "#e2edf4", "#69dfc5", "#ff8596", "#613544", "#ffc878" },
 	paper = { "#faf5e9", "#807869", "#302e29", "#00796b", "#bf2843", "#ffd1cf", "#9d5800" },
@@ -40,6 +41,7 @@ local function history()
 end
 function M.setup(opts)
 	local candidate = vim.tbl_deep_extend("force", defaults, opts or {})
+	assert(vim.tbl_contains(engine.languages, candidate.language), "Unknown code language")
 	assert(vim.tbl_contains(engine.lengths, candidate.quote_length), "Unknown quote length")
 	assert(
 		type(candidate.recent) == "number"
@@ -163,7 +165,11 @@ local function draw(s)
 			for _, m in ipairs(modes) do
 				table.insert(bar, { (o.mode == m and "•" or " ") .. m .. " ", o.mode == m and "Accent" or "Muted" })
 			end
-			line(math.max(1, mid - 7), bar)
+			if width < 42 then
+				label(math.max(1, mid - 7), "← " .. o.mode .. " →", "Accent")
+			else
+				line(math.max(1, mid - 7), bar)
+			end
 			local timed = o.mode == "time"
 			if timed or o.mode == "words" then
 				line(math.max(2, mid - 5), {
@@ -171,6 +177,8 @@ local function draw(s)
 					{ "    punctuation", o.punctuation and "Accent" or "Muted" },
 					{ "    123", o.numbers and "Accent" or "Muted" },
 				})
+			elseif o.mode == "code" then
+				label(math.max(2, mid - 5), "↑ ↓ language   " .. o.language, "Text")
 			elseif o.mode == "quote" then
 				label(math.max(2, mid - 5), "↑ ↓ length   " .. o.quote_length, "Text")
 			elseif o.mode == "custom" and not t.start then
@@ -502,6 +510,8 @@ function M.open()
 		option(d == 1 and "<Up>" or "<Down>", function()
 			if o.mode == "time" or o.mode == "words" then
 				o[o.mode] = cycle(o.mode == "time" and { 15, 30, 60, 120 } or { 10, 25, 50, 100 }, o[o.mode], d)
+			elseif o.mode == "code" then
+				o.language = cycle(engine.languages, o.language, d)
 			elseif o.mode == "quote" then
 				o.quote_length = cycle(engine.lengths, o.quote_length, d)
 			end

@@ -1,6 +1,7 @@
 local M = {}
 local pools = require("monkeytype.pools")
 M.lengths = { "short", "medium", "long" }
+M.languages = { "lua", "rust", "python", "nix" }
 local function passage(length)
 	local choices = pools.lines(length or "short")
 	return choices[math.random(#choices)]
@@ -20,8 +21,15 @@ function M.new(opt)
 		end
 		table.insert(t.words, vim.fn.split(word, "\\zs"))
 	end
-	if opt.mode == "quote" or opt.mode == "custom" then
-		for word in (opt.mode == "quote" and passage(opt.quote_length) or opt.text):gmatch("%S+") do
+	if opt.mode == "code" or opt.mode == "quote" or opt.mode == "custom" then
+		local prompt = opt.text
+		if opt.mode == "code" then
+			local choices = require("monkeytype.code")[opt.language or "lua"]
+			prompt = choices[math.random(#choices)]
+		elseif opt.mode == "quote" then
+			prompt = passage(opt.quote_length)
+		end
+		for word in prompt:gmatch("%S+") do
 			table.insert(t.words, vim.fn.split(word, "\\zs"))
 		end
 	elseif opt.mode ~= "zen" then
