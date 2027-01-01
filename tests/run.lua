@@ -35,6 +35,10 @@ local function has(text)
 	return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), " "):find(text, 1, true) ~= nil
 end
 local plugin = require("monkeytype")
+vim.cmd.Monkeytype()
+local initial = vim.api.nvim_win_get_config(0)
+assert(initial.width == vim.o.columns and initial.height == vim.o.lines - vim.o.cmdheight and initial.border == "none")
+keys("<Esc>")
 plugin.setup({ mode = "custom", text = "a b", history = false })
 vim.cmd.Monkeytype()
 keys("<C-w>x y<C-w><C-w>a b")
@@ -52,7 +56,7 @@ keys("<Tab><Right><Up><F5><F6>")
 assert(has("60s"))
 vim.o.columns = 58
 vim.api.nvim_exec_autocmds("VimResized", {})
-assert(vim.api.nvim_win_get_width(0) == 54)
+assert(vim.api.nvim_win_get_width(0) == 58)
 keys("<Esc>")
 assert(home == vim.api.nvim_get_current_buf())
 assert(vim.fn.maparg("<C-w>", "n") == original_ctrl_w)
@@ -84,7 +88,7 @@ vim.uv.new_timer = function(...)
 	table.insert(timers, handle)
 	return handle
 end
-plugin.setup({ mode = "custom", text = string.rep("a", 35) .. " end", history = false })
+plugin.setup({ mode = "custom", fullscreen = false, text = string.rep("a", 35) .. " end", history = false })
 plugin.open()
 vim.uv.new_timer = new_timer
 resize(40, 15)
@@ -177,6 +181,8 @@ for _, full in ipairs({ true, false }) do
 	assert(cfg.width == (full and 160 or 88) and cfg.height == (full and 44 - cmd or 21))
 	if full then
 		assert(cfg.row == 0 and cfg.col == 0 and cfg.border == "none" and api.nvim_win_get_cursor(0)[2] == 33)
+	else
+		assert(cfg.border == "rounded" or type(cfg.border) == "table" and #cfg.border == 8)
 	end
 	keys("bad <C-w>cat ")
 	resize(48, 18)

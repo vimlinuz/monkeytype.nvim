@@ -16,7 +16,7 @@ local defaults = {
 	theme = "night",
 	history = true,
 	smooth = true,
-	fullscreen = false,
+	fullscreen = true,
 	graphs = { live = true, results = true, wpm = true, accuracy = true },
 }
 local config = vim.deepcopy(defaults)
@@ -103,6 +103,7 @@ local function layout(fullscreen)
 	return {
 		relative = "editor",
 		style = "minimal",
+		border = "rounded",
 		width = w,
 		height = h,
 		row = math.max(0, math.floor((vim.o.lines - h) / 2) - 1),
