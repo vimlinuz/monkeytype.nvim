@@ -1,5 +1,6 @@
 local api = vim.api
 local engine = require("monkeytype.test")
+local pools = require("monkeytype.pools")
 local charts = require("monkeytype.charts")
 local M = {}
 local defaults = {
@@ -50,7 +51,7 @@ function M.setup(opts)
 			and candidate.recent <= 100,
 		"Expected recent from 0 to 100"
 	)
-	assert(vim.tbl_contains(require("monkeytype.pools").names, candidate.dictionary), "Unknown dictionary")
+	assert(vim.tbl_contains(pools.names, candidate.dictionary), "Unknown dictionary")
 	assert(type(candidate.graphs) == "table", "Expected a graphs table")
 	for key in pairs(defaults.graphs) do
 		assert(type(candidate.graphs[key]) == "boolean", "Expected boolean graphs." .. key)
@@ -172,6 +173,7 @@ local function draw(s)
 			end
 			local timed = o.mode == "time"
 			if timed or o.mode == "words" then
+				label(math.max(3, mid - 4), "F3  " .. o.dictionary, "Accent")
 				line(math.max(2, mid - 5), {
 					{ tostring(o[o.mode]) .. (timed and "s" or " words"), "Text" },
 					{ "    punctuation", o.punctuation and "Accent" or "Muted" },
@@ -202,7 +204,9 @@ local function draw(s)
 			end
 			label(status, progress .. "   ·   " .. string.format("%.1f s elapsed", elapsed), "Text")
 		else
-			label(mid - 3, progress, "Accent")
+			if mid > 6 or (not timed and o.mode ~= "words") then
+				label(mid - 3, progress, "Accent")
+			end
 		end
 		local rows = { {} }
 		local col, bytes = 0, 0
@@ -454,8 +458,11 @@ function M.open()
 		char(string.char(i))
 	end
 	local function unicode()
-		for _, c in ipairs(vim.fn.split(o.text, "\\zs")) do
-			if #c > 1 then
+		local seen = {}
+		local alphabet = "áéíóúüñàâçèêëîïôùûÿœäößÄÖÜ" .. o.text
+		for _, c in ipairs(vim.fn.split(alphabet, "\\zs")) do
+			if #c > 1 and not seen[c] then
+				seen[c] = true
 				char(c)
 			end
 		end
@@ -517,6 +524,11 @@ function M.open()
 			end
 		end)
 	end
+	option("<F3>", function()
+		if o.mode == "words" or o.mode == "time" then
+			o.dictionary = cycle(pools.names, o.dictionary, 1)
+		end
+	end)
 	option("<F5>", function()
 		o.punctuation = not o.punctuation
 	end)

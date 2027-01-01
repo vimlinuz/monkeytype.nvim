@@ -12,3 +12,5 @@ Sources in counting order, from Project Gutenberg plain-text transcriptions, wit
 The underlying works are public domain in the United States. The plugin's original selection and arrangement are distributed under the repository license.
 
 The 300 literary passages in short, medium and long are complete paragraphs from the Austen source above, with whitespace and typography simplified for keyboard input. The three additional short passages are original to this plugin.
+
+The Spanish, French and German lists and all programming snippets are original practice material under the repository license.

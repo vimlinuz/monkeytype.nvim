@@ -1,4 +1,4 @@
-local M = { names = { "en1k", "en5k", "en10k" } }
+local M = { names = { "en1k", "en5k", "en10k", "es", "fr", "de" } }
 local cache = {}
 function M.lines(key)
 	local path = vim.api.nvim_get_runtime_file("data/" .. key .. ".txt", false)[1]
@@ -7,6 +7,10 @@ end
 function M.get(name)
 	name = name or "en1k"
 	if cache[name] then
+		return cache[name]
+	end
+	if vim.tbl_contains({ "fr", "de", "es" }, name) then
+		cache[name] = M.lines(name)
 		return cache[name]
 	end
 	local words = {}
