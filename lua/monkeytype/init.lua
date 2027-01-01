@@ -472,6 +472,17 @@ function M.open()
 	for i = 32, 126 do
 		char(string.char(i))
 	end
+	-- Queued keys can match a longer global mapping even with nowait (e.g. ]<Space>).
+	for _, mapping in ipairs(api.nvim_get_keymap("n")) do
+		local raw = mapping.lhsraw or vim.keycode(mapping.lhs)
+		if raw and #raw > 1 and raw:match("^[ -~]+$") then
+			map(raw:gsub("<", "<lt>"):gsub(" ", "<Space>"), function()
+				for i = 1, #raw do
+					tick(raw:sub(i, i))
+				end
+			end)
+		end
+	end
 	local function unicode()
 		local seen = {}
 		local alphabet = "áéíóúüñàâçèêëîïôùûÿœäößÄÖÜ" .. o.text .. (o._chars or "")

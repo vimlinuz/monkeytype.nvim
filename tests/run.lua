@@ -140,4 +140,5 @@ for _, size in ipairs({ { 40, 15 }, { 96, 30 } }) do
 		keys("<Esc>")
 	end
 end
+dofile("tests/practice.lua")
 print("Tests passed")
