@@ -491,13 +491,15 @@ function M.open()
 	for i = 32, 126 do
 		char(string.char(i))
 	end
-	-- Queued keys can match a longer global mapping even with nowait (e.g. ]<Space>).
+	-- Queued keys can match a longer global mapping even with nowait (e.g. ]<Space> or Ctrl-W followed by a letter).
 	for _, mapping in ipairs(api.nvim_get_keymap("n")) do
-		local raw = mapping.lhsraw or vim.keycode(mapping.lhs)
-		if raw and #raw > 1 and raw:match("^[ -~]+$") then
-			map(raw:gsub("<", "<lt>"):gsub(" ", "<Space>"), function()
+		local raw = mapping.lhsrawalt or mapping.lhsraw or vim.keycode(mapping.lhs)
+		if raw and #raw > 1 and raw:match("^[ -~\023]+$") then
+			local lhs = raw:gsub("<", "<lt>"):gsub(" ", "<Space>"):gsub("\023", "<C-w>")
+			map(lhs, function()
 				for i = 1, #raw do
-					tick(raw:sub(i, i))
+					local key = raw:sub(i, i)
+					tick(key == "\023" and "delete_word" or key)
 				end
 			end)
 		end
