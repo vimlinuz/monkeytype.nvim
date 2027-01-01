@@ -4,6 +4,7 @@ local pools = require("monkeytype.pools")
 local charts = require("monkeytype.charts")
 local M = {}
 local defaults = {
+	adaptive = false,
 	language = "lua",
 	quote_length = "short",
 	recent = 10,
@@ -42,6 +43,7 @@ local function history()
 end
 function M.setup(opts)
 	local candidate = vim.tbl_deep_extend("force", defaults, opts or {})
+	assert(type(candidate.adaptive) == "boolean", "Expected boolean adaptive")
 	assert(vim.tbl_contains(engine.languages, candidate.language), "Unknown code language")
 	assert(vim.tbl_contains(engine.lengths, candidate.quote_length), "Unknown quote length")
 	assert(
@@ -180,7 +182,11 @@ local function draw(s)
 			end
 			local timed = o.mode == "time"
 			if timed or o.mode == "words" then
-				label(math.max(3, mid - 4), "F3  " .. o.dictionary, "Accent")
+				label(
+					math.max(3, mid - 4),
+					"F3  " .. o.dictionary .. (o.adaptive and "   F7 adaptive on" or "   F7 adaptive off"),
+					"Accent"
+				)
 				line(math.max(2, mid - 5), {
 					{ tostring(o[o.mode]) .. (timed and "s" or " words"), "Text" },
 					{ "    punctuation", o.punctuation and "Accent" or "Muted" },
@@ -379,9 +385,11 @@ function M.open()
 		draw(s)
 		vim.bo[s.buf].modifiable = false
 	end
+	local practice = {}
 	local function reset(retry)
 		local old = s.test
-		s.test = engine.new(o)
+		practice[o.dictionary] = practice[o.dictionary] or {}
+		s.test = engine.new(o, practice[o.dictionary])
 		if retry then
 			s.test.words = old.words
 			s.test.bases = old.bases
@@ -531,6 +539,11 @@ function M.open()
 			end
 		end)
 	end
+	option("<F7>", function()
+		if o.mode == "time" or o.mode == "words" then
+			o.adaptive = not o.adaptive
+		end
+	end)
 	option("<F3>", function()
 		if o.mode == "words" or o.mode == "time" then
 			local names = vim.deepcopy(pools.names)

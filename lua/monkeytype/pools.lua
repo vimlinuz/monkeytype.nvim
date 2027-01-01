@@ -61,10 +61,22 @@ function M.get(name)
 	error("Unknown dictionary")
 end
 -- Walk at most one full cycle, even when the pool barely exceeds the window.
-function M.pick(bank, previous, recent)
+function M.pick(bank, previous, recent, misses)
 	local blocked = {}
 	for i = #previous, math.max(1, #previous - math.min(recent, #bank - 1) + 1), -1 do
 		blocked[previous[i]] = true
+	end
+	-- One ticket per missed target, so repeated misses receive more weight.
+	if misses and #misses > 0 and math.random(2) == 1 then
+		local available = {}
+		for _, word in ipairs(misses) do
+			if not blocked[word] then
+				table.insert(available, word)
+			end
+		end
+		if #available > 0 then
+			return available[math.random(#available)]
+		end
 	end
 	local first = math.random(#bank)
 	for offset = 0, #bank - 1 do

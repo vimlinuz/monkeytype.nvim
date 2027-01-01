@@ -6,12 +6,14 @@ local function passage(length)
 	local choices = pools.lines(length or "short")
 	return choices[math.random(#choices)]
 end
-function M.new(opt)
+function M.new(opt, misses)
 	local t = { opt = vim.deepcopy(opt), words = {}, input = { {} }, index = 1, hits = 0, mistakes = 0, samples = {} }
 	t.bases = {}
+	t.misses = opt.adaptive and misses or nil
+	t.learned = {}
 	local function append()
 		local bank = opt.dictionary == "local" and opt._words or pools.get(opt.dictionary)
-		local word = pools.pick(bank, t.bases, opt.recent or 10)
+		local word = pools.pick(bank, t.bases, opt.recent or 10, t.misses)
 		if opt.numbers and math.random(5) == 1 then
 			word = tostring(math.random(999))
 		end
@@ -40,6 +42,17 @@ function M.new(opt)
 	t.append = append
 	return t
 end
+local function mistake(t)
+	t.mistakes = t.mistakes + 1
+	local word = t.bases[t.index]
+	if t.misses and word and not t.learned[t.index] and not word:match("^%d+$") then
+		t.learned[t.index] = true
+		table.insert(t.misses, word)
+		if #t.misses > 100 then
+			table.remove(t.misses, 1)
+		end
+	end
+end
 function M.key(t, c, now)
 	if t.done then
 		return
@@ -62,7 +75,7 @@ function M.key(t, c, now)
 	t.hits = t.hits + 1
 	if c == " " then
 		if target and #a < #target then
-			t.mistakes = t.mistakes + 1
+			mistake(t)
 		end
 		if t.opt.mode == "time" then
 			t.append()
@@ -76,7 +89,7 @@ function M.key(t, c, now)
 	else
 		table.insert(a, c)
 		if target and target[#a] ~= c then
-			t.mistakes = t.mistakes + 1
+			mistake(t)
 		end
 		if target and t.index == #t.words and #a == #target and vim.deep_equal(a, target) then
 			t.done = true
