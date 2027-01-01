@@ -10,69 +10,152 @@ Practice typing in a floating Neovim window. The word list and short passages ar
 
 [See how uncorrected mistakes are scored](docs/demos/errors.mp4) (15 seconds, silent). This run ends with one wrong, one extra and one missing character.
 
-## Try it
+[Quick start](#quick-start) · [Controls](#controls) · [Configuration](#configuration) · [Scoring](#scoring) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
-Use Neovim 0.10 or later. From the repository root, run
+## Quick start
+
+Use Neovim 0.10 or later. Install `vimlinuz/monkeytype.nvim` with your plugin manager or, on Unix with the default data directory, run
+
+```sh
+git clone https://github.com/vimlinuz/monkeytype.nvim.git ~/.local/share/nvim/site/pack/local/start/monkeytype.nvim
+```
+
+Restart Neovim and run **`:Monkeytype`**. Start typing the first word. The first non-space character starts a 30-second test. Press Space between words, Tab to restart or Esc to close. No setup or external runtime dependencies are required.
+
+To try a checkout without installing it, run this from the repository root with Nix and flakes enabled. This skips personal configuration and disables score history.
 
 ```sh
 nix develop -c nvim --clean -i NONE --cmd 'set rtp^=. termguicolors' +"lua require('monkeytype').setup({history=false})" +Monkeytype
 ```
 
-This preview disables history. For a permanent installation, place this checkout in your Neovim package directory (for example, `~/.local/share/nvim/site/pack/local/start/monkeytype.nvim`). Run `:Monkeytype`. No setup or runtime dependencies are required beyond Neovim.
+### Lua API
 
-## Controls
+`:Monkeytype` takes no arguments. Its Lua equivalent is `require("monkeytype").open()`. Opening again while a test window exists does nothing. Leaving the buffer closes the test.
 
-| Key          | Action                                                            |
-| ------------ | ----------------------------------------------------------------- |
-| Left / Right | Choose time, words, quote, custom or zen                          |
-| Up / Down    | Cycle 15 / 30 / 60 / 120 seconds or 10 / 25 / 50 / 100 words      |
-| F2           | Enter a duration or count (1–10000), or enter a custom passage    |
-| F5 / F6      | Toggle punctuation / numbers for generated words                  |
-| Space        | Submit the current word, including any mistakes                   |
-| Backspace    | Undo one character, even across a word boundary                   |
-| Enter        | Submit a word, finish zen, or retry the same test from results    |
-| Tab          | Start fresh with the current settings                             |
-| F4           | Show or hide the last eight runs before typing or after finishing |
-| Esc          | Close                                                             |
+Call `require("monkeytype").setup(opts)` in your Lua configuration after the plugin is available. Each call merges the options table with built-in defaults, replacing previous settings for **future windows**. Call `setup()` to restore defaults. Keyboard changes last only until you close the window.
 
-Choose settings before typing. The clock starts on the first printable non-space character. The final matching word finishes automatically. Use Enter to submit a final word with errors. Zen accepts free typing. Custom text collapses whitespace between words. Input uses buffer-local Normal mode mappings for printable ASCII and additional characters in the custom passage. Complex graphemes, IMEs and pasted input are unsupported. The compact layout needs 40 columns and 15 rows. Use at least 60 columns and 22 rows for all hints.
+For a short drill with a key binding, use
 
-In the night palette, white means correct, pink means wrong, shaded pink marks extra characters, and underlined gold marks skipped letters. The mint cell tracks the next character.
+```lua
+local typing = require("monkeytype")
+typing.setup({ mode = "words", words = 10 })
+vim.keymap.set("n", "<leader>mt", typing.open, { desc = "Typing practice" })
+```
 
-![Results from the same terminal session](docs/results.png)
-
-WPM counts retained correct characters and separators after matching words at five characters per word. Raw speed counts all typing including corrected mistakes and submitted spaces. Accuracy counts wrong keys and premature word submissions against all typing. The error totals describe the final text. Consistency is 100 times one minus the coefficient of variation of sampled raw speeds, floored at zero. Consistency uses one-second raw speed samples and a final partial interval with input. WPM and raw WPM use a minimum duration of one second.
-
-The mint chart shows cumulative WPM from zero to the highest sampled WPM. Gold shows cumulative accuracy from 0 to 100%. Read both from left to right. Each half-second bucket updates as you type. Long runs are resampled to fit, and results expand the timeline to the available width. Chart data stays in memory for the current run.
-
-## Optional configuration
+For custom text with instant caret movement, no saved scores and only an accuracy chart on the results screen, use
 
 ```lua
 require("monkeytype").setup({
-  mode = "time",
-  time = 30,
-  words = 25,
-  text = "Bring your own words",
-  punctuation = false,
-  numbers = false,
-  history = true,
-  smooth = true,
-  graphs = { live = true, results = true, wpm = true, accuracy = true },
-  theme = "night",
+  mode = "custom",
+  text = "Pack 3 maps, a notebook and a pencil.",
+  theme = "paper",
+  smooth = false,
+  history = false,
+  graphs = { live = false, wpm = false },
 })
 ```
 
-All four graph settings default to `true`, including omitted keys. Use `live` and `results` to control each screen. The `wpm` and `accuracy` switches apply to both screens. A single chart uses the full width. With both charts hidden, you get more lines of typing and a compact results summary. Scores and history are unchanged.
+## Controls
 
-To show charts only after finishing, use
+Choose options before typing or from results. Changing an option starts a fresh prompt. During a run the timer continues even if you stop typing.
+
+| Key          | Action                                                                            |
+| ------------ | --------------------------------------------------------------------------------- |
+| Left / Right | Cycle backward / forward through modes                                            |
+| Up / Down    | Cycle forward / backward through time or word presets                             |
+| F2           | Enter whole seconds, a word count or a custom passage in the corresponding mode   |
+| F5 / F6      | Toggle punctuation / numbers for generated prompts                                |
+| Space        | Submit a nonempty word, including mistakes. Repeated spaces are ignored           |
+| Backspace    | Remove a character or return to the previous word from an empty word              |
+| Enter        | Submit like Space, finish a started zen run or retry the same prompt from results |
+| Tab          | Discard the run and start fresh with the current options                          |
+| F4           | Toggle local history before typing or after finishing, if enabled                 |
+| Esc / Ctrl-C | Close the window                                                                  |
+
+### Modes
+
+- **time** generates more words as you go. The countdown ends at the configured duration. Presets are 15, 30, 60 and 120 seconds.
+- **words** generates a fixed number of words. Presets are 10, 25, 50 and 100.
+- **quote** picks a short built-in passage at random.
+- **custom** uses your configured text or the single line entered with F2. Whitespace between words collapses to one separator. Preserve case and punctuation when typing.
+- **zen** has no target or time limit. Type freely and press Enter to finish. All typed characters count as matching.
+
+Words, quote and custom finish automatically on a matching final word. Submit a mismatched final word with Space or Enter. After a non-preset count or duration, either preset arrow selects the first preset. Empty or invalid F2 input leaves the setting unchanged but resets the prompt.
+
+## Configuration
+
+All keys are optional. For example, to show graphs only on results, use
 
 ```lua
 require("monkeytype").setup({ graphs = { live = false } })
 ```
 
-The caret moves immediately in whole terminal cells. The previous cell fades for about 54 ms on adjacent steps. New input cancels the fade, and wrapping and resizing snap into place. Set `smooth = false` for instant movement without a trail.
+| Key               | Type           | Default                  | Accepted values and effect                                                                             |
+| ----------------- | -------------- | ------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `mode`            | string         | `"time"`                 | `"time"`, `"words"`, `"quote"`, `"custom"` or `"zen"`                                                  |
+| `time`            | integer        | `30`                     | 1–10000 seconds in time mode                                                                           |
+| `words`           | integer        | `25`                     | 1–10000 words in words mode                                                                            |
+| `text`            | string         | `"Bring your own words"` | Custom passage with at least one non-whitespace character                                              |
+| `punctuation`     | boolean        | off (unset)              | Append a random comma, period, exclamation mark or question mark to about one in four generated tokens |
+| `numbers`         | boolean        | off (unset)              | Replace about one in five generated words with an integer from 1 to 999                                |
+| `theme`           | string or list | `"night"`                | `"night"`, `"paper"` or a [seven-color palette](#colors-and-caret)                                     |
+| `history`         | boolean        | `true`                   | Save completed runs and enable F4                                                                      |
+| `smooth`          | boolean        | `true`                   | Fade the previous caret cell on adjacent steps                                                         |
+| `graphs`          | table          | All four keys enabled    | Supply any subset of the following booleans                                                            |
+| `graphs.live`     | boolean        | `true`                   | Show charts while typing                                                                               |
+| `graphs.results`  | boolean        | `true`                   | Show charts after finishing                                                                            |
+| `graphs.wpm`      | boolean        | `true`                   | Plot words per minute on enabled screens                                                               |
+| `graphs.accuracy` | boolean        | `true`                   | Plot accuracy percentage on enabled screens                                                            |
 
-Use `"paper"` for a light theme or pass seven hex colors in order for background, muted text, correct text, accent, mistakes, extra background and missing letters. History appends scores and timestamps to `vim.fn.stdpath("data") .. "/monkeytype.jsonl"`. It excludes typed text. Set `history = false` to disable it.
+Setup checks time, words and text even outside their corresponding modes. Numbers and punctuation apply only to time and words. They are independent, so a number can also carry punctuation.
+
+### Graph visibility
+
+Each omitted graph key defaults to `true`. Set either screen key to `false` to hide charts on that screen, or both to hide them everywhere. The metric switches apply to both screens. Two metrics appear side by side, one uses the full width, and disabling both hides all charts. A screen without charts shows numeric WPM and accuracy and frees space for text or a compact summary. With one live chart only that metric is shown during typing. Results always include both numbers. Visibility does not affect scoring or history.
+
+### Colors and caret
+
+The dark night palette uses white for matching letters, pink for wrong letters, shaded pink for extras and underlined gold for skipped letters. The mint cell marks the next character. Paper is a light alternative. For custom colors, supply seven `#RRGGBB` strings in this order. This example reproduces night.
+
+```lua
+require("monkeytype").setup({
+  theme = {
+    "#151b26", -- background
+    "#738398", -- upcoming text and hints
+    "#e2edf4", -- correct text
+    "#69dfc5", -- accent, caret background and WPM
+    "#ff8596", -- mistakes
+    "#613544", -- extra character background
+    "#ffc878", -- missing letters and accuracy
+  },
+})
+```
+
+The caret moves immediately in whole terminal cells. Eligible adjacent steps fade the previous cell over about 54 ms. New input cancels the fade. Wrapping and resizing snap into place. Set `smooth = false` to remove the trail.
+
+## Scoring
+
+![Results from the typing demo](docs/results.png)
+
+- **WPM** counts retained matching characters, including those in partially correct words, plus one separator after each fully matched word you advance past. Five characters equal one word.
+- **Raw WPM** counts all accepted characters and word submissions, including corrected mistakes. Both speeds use at least one second of elapsed time.
+- **Accuracy** is the percentage of accepted inputs without mistakes. Each wrong or extra character and each early submission of a short word counts as one mistake. Backspace removes text without erasing previous attempts from accuracy or raw speed.
+- **Wrong, extra and missing** describe the final text. Missing counts skipped letters in submitted words. An unfinished word at timeout adds no missing letters. Correcting every typo can leave zero errors with accuracy below 100%.
+- **Consistency** measures raw speed stability. It uses one-second samples and a final partial interval with input. The score is `100 × max(0, 1 − standard deviation / mean)`. A zero mean scores zero.
+
+Charts show cumulative values from left to right in half-second buckets. WPM scales from zero to the highest sampled speed (minimum upper bound 1), accuracy from 0 to 100%. Long runs are resampled to fit. Results expand the timeline across the available width. Chart samples stay in memory for the current run.
+
+### Local history
+
+Each completed test appends a JSON line to `vim.fn.stdpath("data") .. "/monkeytype.jsonl"` with local date and time, mode, elapsed seconds, scores and error counts. Neither passage nor typed text is stored. F4 reads the last eight lines, newest first. The file grows beyond eight entries. Setting `history = false` disables reads and writes and leaves existing entries intact.
+
+## Troubleshooting
+
+- **Unknown command** — Check `:echo exists(':Monkeytype')` (expect 2). Ensure your plugin manager loads the plugin or registers the command for lazy loading. Restart after installing a start package.
+- **Clipped window or hints** — Resize to at least 40 columns by 15 rows. Try 60 by 22 or larger for more hints. Narrow layouts can omit the F4 hint even when history is available.
+- **Unclear colors or broken bars** — Enable `:set termguicolors` in a true-color terminal and use a font with Unicode block characters.
+- **Keys do not register** — Stay in Normal mode. The test uses buffer-local mappings for printable ASCII and additional characters from custom text. Complex graphemes, IMEs and pasted input are unsupported. Check whether your terminal intercepts function keys.
+- **History write failed** — Inspect `:echo stdpath('data')` and check directory and file permissions, or disable history. The result is still visible.
 
 ## Development
 
