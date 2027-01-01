@@ -10,6 +10,7 @@ local defaults = {
 	theme = "night",
 	history = true,
 	smooth = true,
+	graphs = { live = true, results = true, wpm = true, accuracy = true },
 }
 local config = vim.deepcopy(defaults)
 local modes = { "time", "words", "quote", "custom", "zen" }
@@ -35,7 +36,11 @@ local function history()
 	return rows
 end
 function M.setup(opts)
-	local candidate = vim.tbl_extend("force", defaults, opts or {})
+	local candidate = vim.tbl_deep_extend("force", defaults, opts or {})
+	assert(type(candidate.graphs) == "table", "Expected a graphs table")
+	for key in pairs(defaults.graphs) do
+		assert(type(candidate.graphs[key]) == "boolean", "Expected boolean graphs." .. key)
+	end
 	assert(
 		vim.tbl_contains(modes, candidate.mode)
 			and candidate.text:find("%S")
@@ -69,6 +74,8 @@ local function layout()
 end
 local function draw(s)
 	local t, o = s.test, s.opt
+	local graphs = o.graphs
+	local enabled = graphs.wpm or graphs.accuracy
 	local width, height = api.nvim_win_get_width(s.win), api.nvim_win_get_height(s.win)
 	local lines, marks = {}, {}
 	local mid = math.floor(height / 2) + 1
@@ -113,12 +120,20 @@ local function draw(s)
 		label(height - 1, "F4  return")
 	elseif s.result then
 		local r = s.result
-		local top = math.max(1, mid - 7)
+		local show = enabled and graphs.results
+		local top = show and math.max(1, mid - 7) or mid - 3
 		label(top, "FINISH   /   " .. r.mode .. "   /   " .. string.format("%.1fs", r.seconds), "Accent")
 		label(top + 1, r.raw .. " raw WPM    " .. r.consistency .. "% consistency", "Text")
-		local h = math.min(5, height - top - 7)
-		charts.draw(s.series, width, top + 3, h, line, true)
-		label(top + 4 + h, string.format("0 → %.1f s   ·   0.5 s samples", r.seconds))
+		local h = show and math.min(5, height - top - 7) or 0
+		if show then
+			charts.draw(s.series, width, top + 3, h, line, graphs, true)
+			if not (graphs.wpm and graphs.accuracy) then
+				label(top + 2, graphs.wpm and r.accuracy .. "% ACC" or r.wpm .. " WPM", "Text")
+			end
+			label(top + 4 + h, string.format("0 → %.1f s   ·   0.5 s samples", r.seconds))
+		else
+			label(top + 3, charts.summary(r), "Accent")
+		end
 		label(
 			top + 5 + h,
 			r.errors .. " wrong    " .. r.extra .. " extra    " .. r.missing .. " missing",
@@ -153,10 +168,17 @@ local function draw(s)
 		local progress = timed and math.ceil(math.max(0, o.time - elapsed)) .. "s"
 			or o.mode == "zen" and math.floor(elapsed) .. "s"
 			or t.index .. " / " .. #t.words
+		local expanded = t.start and not (enabled and graphs.live)
 		if t.start then
-			local h = math.min(3, mid - 5)
-			charts.draw(s.series, width, mid - 3 - h - 1, h, line)
-			label(mid - 3, progress .. "   ·   " .. string.format("%.1f s elapsed", elapsed), "Text")
+			local status = mid - 3
+			if expanded then
+				status = mid - (height >= 15 and 5 or 3)
+				label(status - 1, charts.summary(s.series[#s.series]), "Accent")
+			else
+				local h = math.min(3, mid - 5)
+				charts.draw(s.series, width, status - h - 1, h, line, graphs)
+			end
+			label(status, progress .. "   ·   " .. string.format("%.1f s elapsed", elapsed), "Text")
 		else
 			label(mid - 3, progress, "Accent")
 		end
@@ -206,7 +228,8 @@ local function draw(s)
 				end
 			end
 		end
-		for d = -1, 1 do
+		local radius = expanded and 2 or 1
+		for d = -radius, radius do
 			local y = mid + d * (height >= 15 and 2 or 1)
 			if rows[caret[1] + d] then
 				line(y, rows[caret[1] + d], 3)

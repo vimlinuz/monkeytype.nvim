@@ -53,8 +53,17 @@ require("monkeytype").setup({
   numbers = false,
   history = true,
   smooth = true,
+  graphs = { live = true, results = true, wpm = true, accuracy = true },
   theme = "night",
 })
+```
+
+All four graph settings default to `true`, including omitted keys. Use `live` and `results` to control each screen. The `wpm` and `accuracy` switches apply to both screens. A single chart uses the full width. With both charts hidden, you get more lines of typing and a compact results summary. Scores and history are unchanged.
+
+To show charts only after finishing, use
+
+```lua
+require("monkeytype").setup({ graphs = { live = false } })
 ```
 
 The caret moves immediately in whole terminal cells. The previous cell fades for about 54 ms on adjacent steps. New input cancels the fade, and wrapping and resizing snap into place. Set `smooth = false` for instant movement without a trail.

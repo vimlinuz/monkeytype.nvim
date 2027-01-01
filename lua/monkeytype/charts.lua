@@ -10,9 +10,14 @@ function M.record(series, stats)
 	series[slot] = stats
 end
 
-function M.draw(series, width, top, height, line, finished)
+function M.summary(stats)
+	return stats.wpm .. " WPM    " .. stats.accuracy .. "% ACC"
+end
+
+function M.draw(series, width, top, height, line, graphs, finished)
 	local last = series[#series]
-	local span = math.floor((width - 6) / 2)
+	local pair = graphs.wpm and graphs.accuracy
+	local span = pair and math.floor((width - 6) / 2) or width - 2
 	local count = finished and #series > 1 and span or math.min(span, #series)
 	local peak = 1
 	for _, point in ipairs(series) do
@@ -38,7 +43,11 @@ function M.draw(series, width, top, height, line, finished)
 			)
 		end
 	end
-	chart("wpm", last.wpm .. " WPM", "Accent", peak, 1)
-	chart("accuracy", last.accuracy .. "% ACC", "Accuracy", 100, span + 5)
+	if graphs.wpm then
+		chart("wpm", last.wpm .. " WPM", "Accent", peak, 1)
+	end
+	if graphs.accuracy then
+		chart("accuracy", last.accuracy .. "% ACC", "Accuracy", 100, pair and span + 5 or 1)
+	end
 end
 return M

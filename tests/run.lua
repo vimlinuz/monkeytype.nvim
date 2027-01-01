@@ -101,7 +101,43 @@ assert(#series == 25)
 local rows = {}
 charts.draw(series, 36, 1, 1, function(y, parts)
 	table.insert(rows, parts[1][1])
-end)
+end, { wpm = true, accuracy = true })
 assert(rows[1] == "120 WPM" and rows[3] == "100% ACC")
 assert(vim.fn.strchars(rows[2]) == 15 and rows[2]:sub(-3) == "█")
+
+assert(not pcall(plugin.setup, { graphs = { live = "false" } }))
+local function verify(screen, wpm, accuracy)
+	fits()
+	local speed, acc = false, false
+	for _, line in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do
+		if line:find("0–", 1, true) then
+			speed = speed or line:find(" WPM", 1, true) ~= nil
+			acc = acc or line:find("% ACC", 1, true) ~= nil
+			if wpm ~= accuracy then
+				assert(vim.fn.strdisplaywidth(line) == api.nvim_win_get_width(0) - 1)
+			end
+		end
+	end
+	assert(speed == (screen and wpm) and acc == (screen and accuracy))
+end
+for _, size in ipairs({ { 40, 15 }, { 96, 30 } }) do
+	resize(unpack(size))
+	for mask = 0, 15 do
+		local graphs = {}
+		for i, key in ipairs({ "live", "results", "wpm", "accuracy" }) do
+			if bit.band(mask, 2 ^ (i - 1)) ~= 0 then
+				graphs[key] = false
+			end
+		end
+		local wpm, accuracy = graphs.wpm ~= false, graphs.accuracy ~= false
+		plugin.setup({ mode = "zen", history = false, graphs = graphs })
+		plugin.open()
+		keys("test")
+		verify(graphs.live ~= false, wpm, accuracy)
+		keys("<CR>")
+		verify(graphs.results ~= false, wpm, accuracy)
+		assert(has("48 WPM") and has("100% ACC") and has("FINISH"))
+		keys("<Esc>")
+	end
+end
 print("Tests passed")
