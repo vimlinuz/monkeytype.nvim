@@ -1,5 +1,9 @@
 local M = { names = { "en1k", "en5k", "en10k", "es", "fr", "de" } }
 local cache = {}
+-- Neovim seeds rand() on startup. Avoid reseeding the shared Lua generator.
+function M.random(limit)
+	return vim.fn.rand() % limit + 1
+end
 -- Read data only. Avoid expand(), which interprets wildcards and backticks.
 function M.load(path)
 	assert(type(path) == "string" and path ~= "" and not path:find("%z"), "Expected word_list path")
@@ -67,7 +71,7 @@ function M.pick(bank, previous, recent, misses)
 		blocked[previous[i]] = true
 	end
 	-- One ticket per missed target, so repeated misses receive more weight.
-	if misses and #misses > 0 and math.random(2) == 1 then
+	if misses and #misses > 0 and M.random(2) == 1 then
 		local available = {}
 		for _, word in ipairs(misses) do
 			if not blocked[word] then
@@ -75,10 +79,10 @@ function M.pick(bank, previous, recent, misses)
 			end
 		end
 		if #available > 0 then
-			return available[math.random(#available)]
+			return available[M.random(#available)]
 		end
 	end
-	local first = math.random(#bank)
+	local first = M.random(#bank)
 	for offset = 0, #bank - 1 do
 		local word = bank[(first + offset - 1) % #bank + 1]
 		if not blocked[word] then

@@ -4,7 +4,7 @@ M.lengths = { "short", "medium", "long" }
 M.languages = { "lua", "rust", "python", "nix" }
 local function passage(length)
 	local choices = pools.lines(length or "short")
-	return choices[math.random(#choices)]
+	return choices[pools.random(#choices)]
 end
 function M.new(opt, misses)
 	local t = { opt = vim.deepcopy(opt), words = {}, input = { {} }, index = 1, hits = 0, mistakes = 0, samples = {} }
@@ -14,12 +14,12 @@ function M.new(opt, misses)
 	local function append()
 		local bank = opt.dictionary == "local" and opt._words or pools.get(opt.dictionary)
 		local word = pools.pick(bank, t.bases, opt.recent or 10, t.misses)
-		if opt.numbers and math.random(5) == 1 then
-			word = tostring(math.random(999))
+		if opt.numbers and pools.random(5) == 1 then
+			word = tostring(pools.random(999))
 		end
 		table.insert(t.bases, word)
-		if opt.punctuation and math.random(4) == 1 then
-			word = word .. ({ ",", ".", "!", "?" })[math.random(4)]
+		if opt.punctuation and pools.random(4) == 1 then
+			word = word .. ({ ",", ".", "!", "?" })[pools.random(4)]
 		end
 		table.insert(t.words, vim.fn.split(word, "\\zs"))
 	end
@@ -27,7 +27,7 @@ function M.new(opt, misses)
 		local prompt = opt.text
 		if opt.mode == "code" then
 			local choices = require("monkeytype.code")[opt.language or "lua"]
-			prompt = choices[math.random(#choices)]
+			prompt = choices[pools.random(#choices)]
 		elseif opt.mode == "quote" then
 			prompt = passage(opt.quote_length)
 		end
