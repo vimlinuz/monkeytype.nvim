@@ -42,6 +42,9 @@ for _ = 1, 100 do
 	e.key(timed, " ", 1)
 end
 assert(#timed.words == 160 and #timed.bases == 160)
+e.key(timed, "bs", 2)
+e.key(timed, " ", 2)
+assert(#timed.words == 160 and #timed.bases == 160)
 local misses = {}
 for i = 1, 110 do
 	local t = e.new({ mode = "words", words = 1, adaptive = true }, misses)

@@ -91,7 +91,7 @@ function M.key(t, c, now)
 		if target and #a < #target then
 			mistake(t)
 		end
-		if t.opt.mode == "time" then
+		if t.opt.mode == "time" and #t.words - t.index < 60 then
 			t.append()
 		end
 		if target and t.index == #t.words then
@@ -144,7 +144,7 @@ function M.stats(t, now)
 		seconds = dt,
 		wpm = math.floor(good * 12 / duration),
 		raw = math.floor(t.hits * 12 / duration),
-		accuracy = math.floor(100 * (1 - t.mistakes / math.max(1, t.hits))),
+		accuracy = t.hits == 0 and 100 or math.floor(100 * (t.hits - t.mistakes) / t.hits),
 		consistency = math.floor(100 * consistency),
 		errors = bad,
 		extra = extra,

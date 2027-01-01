@@ -5,6 +5,11 @@ for _, c in ipairs({ "c", "x", " ", "d", "o", "g", "x", " ", "z" }) do
 end
 local r = e.stats(t, 13)
 assert(r.errors == 1 and r.extra == 1 and r.missing == 1 and r.raw == 9 and r.wpm == 5 and r.accuracy == 66)
+local ratio = e.new({ mode = "custom", text = "abcde" })
+for _, c in ipairs({ "x", "x", "x", "x", "e" }) do
+	e.key(ratio, c, 1)
+end
+assert(e.stats(ratio, 2).accuracy == 20)
 local short = e.new({ mode = "custom", text = "a b" })
 for _, c in ipairs({ "x", " ", "z", " " }) do
 	e.key(short, c, 1)
