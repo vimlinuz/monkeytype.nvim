@@ -1,0 +1,45 @@
+local e = require("monkeytype.test")
+local t = e.new({ mode = "custom", text = "cat dog z" })
+for _, c in ipairs({ "c", "x", " ", "d", "o", "g", "x", " ", "z" }) do
+	e.key(t, c, 1)
+end
+local r = e.stats(t, 13)
+assert(r.errors == 1 and r.extra == 1 and r.missing == 1 and r.raw == 9 and r.wpm == 5 and r.accuracy == 66)
+local short = e.new({ mode = "custom", text = "a b" })
+for _, c in ipairs({ "x", " ", "z", " " }) do
+	e.key(short, c, 1)
+end
+assert(e.stats(short, 1).wpm == 0 and e.stats(short, 1).raw == 48)
+local home = vim.api.nvim_get_current_buf()
+local function keys(str)
+	vim.api.nvim_feedkeys(vim.keycode(str), "xt", false)
+end
+local function has(text)
+	return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), " "):find(text, 1, true) ~= nil
+end
+local plugin = require("monkeytype")
+plugin.setup({ mode = "custom", text = "a b", history = false })
+vim.cmd.Monkeytype()
+keys("x <BS><BS>a b")
+assert(has("FINISH"))
+keys("<CR>")
+assert(has("a b"))
+keys("<Right>hello world<CR>")
+assert(has("FINISH   /   zen"))
+keys("<Tab><Right><Up><F5><F6>")
+assert(has("60s"))
+vim.o.columns = 58
+vim.api.nvim_exec_autocmds("VimResized", {})
+assert(vim.api.nvim_win_get_width(0) == 54)
+keys("<Esc>")
+assert(home == vim.api.nvim_get_current_buf())
+plugin.setup({ time = 1, theme = "paper", history = false })
+plugin.open()
+vim.wait(1050)
+assert(not has("FINISH"))
+keys("x")
+assert(vim.wait(1800, function()
+	return has("FINISH")
+end))
+keys("<Esc>")
+print("Tests passed")

@@ -1,0 +1,433 @@
+local api = vim.api
+local engine = require("monkeytype.test")
+local M = {}
+local defaults =
+	{ mode = "time", time = 30, words = 25, text = "Bring your own words", theme = "night", history = true }
+local config = vim.deepcopy(defaults)
+local modes = { "time", "words", "quote", "custom", "zen" }
+local themes = {
+	night = { "#151b26", "#738398", "#e2edf4", "#69dfc5", "#ff8596", "#613544", "#ffc878" },
+	paper = { "#faf5e9", "#807869", "#302e29", "#00796b", "#bf2843", "#ffd1cf", "#9d5800" },
+}
+local current
+local function now()
+	return vim.uv.hrtime() / 1e9
+end
+local path = vim.fn.stdpath("data") .. "/monkeytype.jsonl"
+local function history()
+	local rows = {}
+	if vim.fn.filereadable(path) == 1 then
+		for _, line in ipairs(vim.fn.readfile(path, "", -8)) do
+			local ok, r = pcall(vim.json.decode, line)
+			if ok and type(r) == "table" and r.wpm and r.date and r.accuracy and r.mode then
+				table.insert(rows, 1, r)
+			end
+		end
+	end
+	return rows
+end
+function M.setup(opts)
+	local candidate = vim.tbl_extend("force", defaults, opts or {})
+	assert(
+		vim.tbl_contains(modes, candidate.mode)
+			and candidate.text:find("%S")
+			and (themes[candidate.theme] or type(candidate.theme) == "table"),
+		"Invalid Monkeytype settings"
+	)
+	for _, key in ipairs({ "words", "time" }) do
+		assert(candidate[key] >= 1 and candidate[key] <= 10000 and candidate[key] % 1 == 0)
+	end
+	if type(candidate.theme) == "table" then
+		for i = 1, 7 do
+			assert(
+				type(candidate.theme[i]) == "string" and candidate.theme[i]:match("^#%x%x%x%x%x%x$"),
+				"Expected seven #RRGGBB colors"
+			)
+		end
+	end
+	config = vim.deepcopy(candidate)
+end
+local function layout()
+	local w = math.max(1, math.min(88, vim.o.columns - 4))
+	local h = math.max(1, math.min(21, vim.o.lines - 4))
+	return {
+		relative = "editor",
+		style = "minimal",
+		width = w,
+		height = h,
+		row = math.max(0, math.floor((vim.o.lines - h) / 2) - 1),
+		col = math.floor((vim.o.columns - w) / 2),
+	}
+end
+local function draw(s)
+	local t, o = s.test, s.opt
+	local width, height = api.nvim_win_get_width(s.win), api.nvim_win_get_height(s.win)
+	local lines, marks = {}, {}
+	local mid = math.floor(height / 2) + 1
+	if width < 36 or height < 11 then
+		api.nvim_buf_clear_namespace(s.buf, s.ns, 0, -1)
+		api.nvim_buf_set_lines(s.buf, 0, -1, false, { "Resize to 40 × 15 or Esc" })
+		return
+	end
+	for i = 1, height do
+		lines[i] = ""
+	end
+	local used = {}
+	local function line(y, parts, left)
+		if not lines[y] or used[y] then
+			return
+		end
+		used[y] = true
+		local size = 0
+		for _, p in ipairs(parts) do
+			size = size + vim.fn.strdisplaywidth(p[1])
+		end
+		local str = string.rep(" ", left or math.max(0, math.floor((width - size) / 2)))
+		for _, p in ipairs(parts) do
+			table.insert(marks, { y - 1, #str, #str + #p[1], p[2] })
+			str = str .. p[1]
+		end
+		lines[y] = str
+	end
+	local function label(y, str, color)
+		line(y, { { str, color or "Muted" } })
+	end
+	local cy, cx = height, 0
+	if s.history then
+		label(math.max(2, mid - 5), "RECENT RUNS", "Accent")
+		if #s.history == 0 then
+			label(mid, "No saved runs")
+		end
+		for i, r in ipairs(s.history) do
+			label(mid - 4 + i, string.format("%s    %-7s   %s wpm    %s%%", r.date, r.mode, r.wpm, r.accuracy), "Text")
+		end
+		label(height - 1, "F4  return")
+	elseif s.result then
+		local r = s.result
+		label(mid - 6, "FINISH   /   " .. r.mode .. "   /   " .. string.format("%.1fs", r.seconds), "Accent")
+		label(mid - 4, r.wpm .. " WPM     " .. r.raw .. " raw     " .. r.accuracy .. "% accuracy", "Text")
+		label(mid - 3, r.consistency .. "% consistency")
+		local bars = { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█" }
+		local peak = 1
+		for _, v in ipairs(t.samples) do
+			peak = math.max(peak, v)
+		end
+		local graph = ""
+		for i = 1, #t.samples, math.max(1, math.ceil(#t.samples / math.max(1, width - 6))) do
+			graph = graph .. bars[1 + math.floor(7 * t.samples[i] / peak)]
+		end
+		label(mid, graph, "Accent")
+		label(mid + 1, "raw speed   /   peak " .. math.floor(peak) .. " wpm")
+		label(mid + 3, r.errors .. " wrong    " .. r.extra .. " extra    " .. r.missing .. " missing", "Wrong")
+		label(height - 1, s.failed and "History write failed" or "Enter retry    Tab new    F4 history    Esc close")
+	else
+		local bar = {}
+		for _, m in ipairs(modes) do
+			table.insert(bar, { (o.mode == m and "•" or " ") .. m .. " ", o.mode == m and "Accent" or "Muted" })
+		end
+		line(math.max(1, mid - 7), bar)
+		local timed = o.mode == "time"
+		if timed or o.mode == "words" then
+			line(math.max(2, mid - 5), {
+				{ tostring(o[o.mode]) .. (timed and "s" or " words"), "Text" },
+				{ "    punctuation", o.punctuation and "Accent" or "Muted" },
+				{ "    123", o.numbers and "Accent" or "Muted" },
+			})
+		elseif o.mode == "custom" and not t.start then
+			label(math.max(2, mid - 5), "F2  edit text")
+		end
+		local elapsed = t.start and now() - t.start or 0
+		local progress = timed and math.ceil(math.max(0, o.time - elapsed)) .. "s"
+			or o.mode == "zen" and math.floor(elapsed) .. "s"
+			or t.index .. " / " .. #t.words
+		label(mid - 3, progress .. (elapsed >= 1 and "    " .. engine.stats(t, now()).wpm .. " wpm" or ""), "Accent")
+		local rows = { {} }
+		local col, bytes = 0, 0
+		local limit = math.max(2, width - 6)
+		local function newline()
+			table.insert(rows, {})
+			col, bytes = 0, 0
+		end
+		local function push(c, color)
+			local n = vim.fn.strdisplaywidth(c)
+			if col + n > limit then
+				newline()
+			end
+			table.insert(rows[#rows], { c, color })
+			col = col + n
+			bytes = bytes + #c
+		end
+		local zen = o.mode == "zen"
+		local caret
+		for i = math.max(1, t.index - 80), math.min(zen and t.index or #t.words, t.index + 60) do
+			local a, w = t.input[i] or {}, t.words[i] or {}
+			local n = math.max(#a, #w)
+			if col > 0 and col + n + 1 > limit then
+				newline()
+			elseif col > 0 then
+				push(" ", "Muted")
+			end
+			for j = 1, n + 1 do
+				local c = a[j] or w[j] or " "
+				local active = i == t.index and j == #a + 1
+				if active then
+					if col + vim.fn.strdisplaywidth(c) > limit then
+						newline()
+					end
+					caret = { #rows, bytes }
+				end
+				if j <= n or active then
+					push(
+						c,
+						active and "Caret"
+							or a[j] and ((zen or a[j] == w[j]) and "Text" or w[j] and "Wrong" or "Extra")
+							or i < t.index and "Missing"
+							or "Muted"
+					)
+				end
+			end
+		end
+		for d = -1, 1 do
+			local y = mid + d * (height >= 15 and 2 or 1)
+			if rows[caret[1] + d] then
+				line(y, rows[caret[1] + d], 3)
+			end
+		end
+		cy, cx = mid, 3 + caret[2]
+		label(
+			mid + 5,
+			t.start and (zen and "Enter finish" or "Backspace correct    Enter submit word")
+				or "← → mode   ↑ ↓ preset   F2 edit   F5 marks   F6 digits"
+		)
+		label(
+			mid + 7,
+			(t.start or not o.history) and "Tab restart    Esc close" or "Tab restart    F4 history    Esc close"
+		)
+	end
+	api.nvim_buf_set_lines(s.buf, 0, -1, false, lines)
+	api.nvim_buf_clear_namespace(s.buf, s.ns, 0, -1)
+	for _, m in ipairs(marks) do
+		api.nvim_buf_set_extmark(s.buf, s.ns, m[1], m[2], { end_col = m[3], hl_group = "Stride" .. m[4] })
+	end
+	api.nvim_win_set_cursor(s.win, { cy, cx })
+end
+function M.open()
+	if current then
+		return
+	end
+	local s = {
+		buf = api.nvim_create_buf(false, true),
+		ns = api.nvim_create_namespace("monkeytype"),
+		opt = vim.deepcopy(config),
+	}
+	local o = s.opt
+	s.win = api.nvim_open_win(s.buf, true, layout())
+	current = s
+	vim.bo[s.buf].bufhidden = "wipe"
+	vim.bo[s.buf].undolevels = -1
+	vim.bo[s.buf].modifiable = false
+	vim.wo[s.win].wrap = false
+	vim.wo[s.win].scrolloff = 0
+	local p = themes[o.theme] or o.theme
+	for i, name in ipairs({ "Base", "Muted", "Text", "Accent", "Wrong", "Extra", "Missing", "Caret" }) do
+		api.nvim_set_hl(s.ns, "Stride" .. name, {
+			fg = i == 8 and p[1] or i == 6 and p[5] or p[i],
+			bg = i == 8 and p[4] or i == 6 and p[6] or p[1],
+			underline = i == 7,
+			bold = i == 4,
+		})
+	end
+	api.nvim_win_set_hl_ns(s.win, s.ns)
+	api.nvim_set_hl(s.ns, "NormalFloat", { bg = p[1], fg = p[3] })
+	local function render()
+		vim.bo[s.buf].modifiable = true
+		draw(s)
+		vim.bo[s.buf].modifiable = false
+	end
+	local function reset(retry)
+		local old = s.test
+		s.test = engine.new(o)
+		if retry then
+			s.test.words = old.words
+		end
+		s.result, s.history, s.failed = nil, nil, nil
+		s.last = 0
+		render()
+	end
+	local function close()
+		if current ~= s then
+			return
+		end
+		current = nil
+		s.timer:stop()
+		s.timer:close()
+		if api.nvim_win_is_valid(s.win) and api.nvim_win_get_buf(s.win) == s.buf then
+			api.nvim_win_close(s.win, true)
+		end
+	end
+	local function tick(c)
+		if
+			current ~= s
+			or not api.nvim_win_is_valid(s.win)
+			or api.nvim_win_get_buf(s.win) ~= s.buf
+			or s.history
+			or s.result
+		then
+			return
+		end
+		local t = s.test
+		local clock = now()
+		if t.start and o.mode == "time" and clock - t.start >= o.time then
+			clock = t.start + o.time
+			t.done = true
+		elseif c == "enter" and o.mode == "zen" then
+			t.done = t.start ~= nil
+		elseif c then
+			engine.key(t, c == "enter" and " " or c, clock)
+		end
+		if not t.start and not c then
+			return
+		end
+		local elapsed = clock - (t.start or clock)
+		while #t.samples + 1 <= elapsed do
+			table.insert(t.samples, (t.hits - s.last) * 12)
+			s.last = t.hits
+		end
+		if t.done then
+			if elapsed > #t.samples and (#t.samples == 0 or t.hits > s.last) then
+				table.insert(t.samples, (t.hits - s.last) * 12 / math.max(0.1, math.max(1, elapsed) - #t.samples))
+			end
+			s.result = engine.stats(t, clock)
+			if o.history then
+				s.failed = not pcall(function()
+					vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
+					assert(vim.fn.writefile({ vim.json.encode(s.result) }, path, "a") == 0)
+				end)
+			end
+		end
+		render()
+	end
+	local function map(lhs, fn)
+		vim.keymap.set("n", lhs, fn, { buffer = s.buf, nowait = true, silent = true })
+	end
+	local function char(c)
+		map(c == "<" and "<lt>" or c == " " and "<Space>" or c, function()
+			tick(c)
+		end)
+	end
+	for i = 32, 126 do
+		char(string.char(i))
+	end
+	local function unicode()
+		for _, c in ipairs(vim.fn.split(o.text, "\\zs")) do
+			if #c > 1 then
+				char(c)
+			end
+		end
+	end
+	unicode()
+	map("<Esc>", close)
+	map("<Tab>", function()
+		reset(false)
+	end)
+	map("<BS>", function()
+		tick("bs")
+	end)
+	map("<CR>", function()
+		if s.result and not s.history then
+			reset(true)
+		else
+			tick("enter")
+		end
+	end)
+	map("<F4>", function()
+		if not o.history or s.test.start and not s.result then
+			return
+		end
+		if s.history then
+			s.history = nil
+		else
+			s.history = history()
+		end
+		render()
+	end)
+	local function option(key, fn)
+		map(key, function()
+			if s.history or s.test.start and not s.result then
+				return
+			end
+			fn()
+			reset(false)
+		end)
+	end
+	local function cycle(list, value, delta)
+		for i, v in ipairs(list) do
+			if v == value then
+				return list[(i - 1 + delta) % #list + 1]
+			end
+		end
+		return list[1]
+	end
+	for _, d in ipairs({ -1, 1 }) do
+		option(d == 1 and "<Right>" or "<Left>", function()
+			o.mode = cycle(modes, o.mode, d)
+		end)
+		option(d == 1 and "<Up>" or "<Down>", function()
+			if o.mode == "time" or o.mode == "words" then
+				o[o.mode] = cycle(o.mode == "time" and { 15, 30, 60, 120 } or { 10, 25, 50, 100 }, o[o.mode], d)
+			end
+		end)
+	end
+	option("<F5>", function()
+		o.punctuation = not o.punctuation
+	end)
+	option("<F6>", function()
+		o.numbers = not o.numbers
+	end)
+	option("<F2>", function()
+		local text = o.mode == "custom"
+		if not text and o.mode ~= "time" and o.mode ~= "words" then
+			return
+		end
+		local ok, value = pcall(vim.fn.input, text and "Text: " or o.mode .. " (1–10000): ")
+		if not ok then
+			return
+		end
+		if text and value:find("%S") then
+			o.text = value
+			unicode()
+		elseif not text and value:match("^%d+$") and tonumber(value) > 0 and tonumber(value) <= 10000 then
+			o[o.mode] = tonumber(value)
+		end
+	end)
+	for _, key in ipairs({ "<C-w>", "<C-v>", "<C-a>", "<C-x>", "<C-o>", "<C-r>", "<C-g>", "<C-z>", "<C-d>", "<C-u>" }) do
+		map(key, function() end)
+	end
+	map("<C-c>", close)
+	s.timer = vim.uv.new_timer()
+	s.timer:start(
+		100,
+		100,
+		vim.schedule_wrap(function()
+			tick()
+		end)
+	)
+	api.nvim_create_autocmd({ "BufLeave", "BufWipeout" }, {
+		buffer = s.buf,
+		once = true,
+		callback = function()
+			vim.schedule(close)
+		end,
+	})
+	api.nvim_create_autocmd("VimResized", {
+		buffer = s.buf,
+		callback = function()
+			if current == s and api.nvim_win_is_valid(s.win) then
+				api.nvim_win_set_config(s.win, layout())
+				render()
+			end
+		end,
+	})
+	reset(false)
+end
+return M
