@@ -1,6 +1,6 @@
 # monkeytype.nvim
 
-Practice typing in a floating Neovim window. The word list and short passages are original, and tests run offline. This independent plugin has no affiliation with Monkeytype.
+Practice typing in a floating Neovim window. Practice words, literary passages and code entirely offline. This independent plugin has no affiliation with Monkeytype.
 
 ## Demo
 
@@ -10,7 +10,7 @@ Practice typing in a floating Neovim window. The word list and short passages ar
 
 [See how uncorrected mistakes are scored](docs/demos/errors.mp4) (15 seconds, silent). This run ends with one wrong, one extra and one missing character.
 
-[Quick start](#quick-start) · [Controls](#controls) · [Configuration](#configuration) · [Scoring](#scoring) · [Troubleshooting](#troubleshooting) · [Development](#development)
+[Quick start](#quick-start) · [Controls](#controls) · [Configuration](#configuration) · [Practice sources](#practice-sources) · [Scoring](#scoring) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
 ## Quick start
 
@@ -62,8 +62,9 @@ Choose options before typing or from results. Changing an option starts a fresh 
 | Key          | Action                                                                            |
 | ------------ | --------------------------------------------------------------------------------- |
 | Left / Right | Cycle backward / forward through modes                                            |
-| Up / Down    | Cycle forward / backward through time or word presets                             |
+| Up / Down    | Cycle time or word presets, passage length or programming language                |
 | F2           | Enter whole seconds, a word count or a custom passage in the corresponding mode   |
+| F3 / F7      | Cycle dictionary / toggle adaptive practice in time and words                     |
 | F5 / F6      | Toggle punctuation / numbers for generated prompts                                |
 | Space        | Submit a nonempty word, including mistakes. Repeated spaces are ignored           |
 | Backspace    | Remove a character or return to the previous word from an empty word              |
@@ -76,11 +77,12 @@ Choose options before typing or from results. Changing an option starts a fresh 
 
 - **time** generates more words as you go. The countdown ends at the configured duration. Presets are 15, 30, 60 and 120 seconds.
 - **words** generates a fixed number of words. Presets are 10, 25, 50 and 100.
-- **quote** picks a short built-in passage at random.
+- **quote** draws a passage from short (8–20 words, 103 passages), medium (21–50, 100) or long (51–100, 100).
+- **code** picks one of eight single-line snippets per language. Type punctuation literally, including brackets and quotes. Snippets are practice text and never run.
 - **custom** uses your configured text or the single line entered with F2. Whitespace between words collapses to one separator. Preserve case and punctuation when typing.
 - **zen** has no target or time limit. Type freely and press Enter to finish. All typed characters count as matching.
 
-Words, quote and custom finish automatically on a matching final word. Submit a mismatched final word with Space or Enter. After a non-preset count or duration, either preset arrow selects the first preset. Empty or invalid F2 input leaves the setting unchanged but resets the prompt.
+Words, code, quote and custom finish automatically on a matching final word. Submit a mismatched final word with Space or Enter. After a non-preset count or duration, either preset arrow selects the first preset. Empty or invalid F2 input leaves the setting unchanged but resets the prompt.
 
 ## Configuration
 
@@ -92,7 +94,13 @@ require("monkeytype").setup({ graphs = { live = false } })
 
 | Key               | Type           | Default                  | Accepted values and effect                                                                             |
 | ----------------- | -------------- | ------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `mode`            | string         | `"time"`                 | `"time"`, `"words"`, `"quote"`, `"custom"` or `"zen"`                                                  |
+| `mode`            | string         | `"time"`                 | `"time"`, `"words"`, `"code"`, `"quote"`, `"custom"` or `"zen"`                                        |
+| `dictionary`      | string         | `"en1k"`                 | `"en1k"`, `"en5k"`, `"en10k"`, `"es"`, `"fr"`, `"de"` or `"local"` for time and words                  |
+| `recent`          | integer        | `10`                     | Avoid the last 0–100 generated words. Zero allows repeats                                              |
+| `adaptive`        | boolean        | `false`                  | Favor missed words in time and words                                                                   |
+| `word_list`       | string         | `nil`                    | Path required for the local dictionary                                                                 |
+| `quote_length`    | string         | `"short"`                | `"short"`, `"medium"` or `"long"` in quote mode                                                        |
+| `language`        | string         | `"lua"`                  | `"lua"`, `"rust"`, `"python"` or `"nix"` in code mode                                                  |
 | `time`            | integer        | `30`                     | 1–10000 seconds in time mode                                                                           |
 | `words`           | integer        | `25`                     | 1–10000 words in words mode                                                                            |
 | `text`            | string         | `"Bring your own words"` | Custom passage with at least one non-whitespace character                                              |
@@ -108,6 +116,42 @@ require("monkeytype").setup({ graphs = { live = false } })
 | `graphs.accuracy` | boolean        | `true`                   | Plot accuracy percentage on enabled screens                                                            |
 
 Setup checks time, words and text even outside their corresponding modes. Numbers and punctuation apply only to time and words. They are independent, so a number can also carry punctuation.
+
+### Practice sources
+
+Use F3 in time or words mode to cycle through English (1,000, 5,000 or 10,000 distinct words), Spanish (77), French (77), German (79) and your configured local list. The English tiers include the smaller tiers and follow word frequency in five public-domain novels. Ranks determine membership. Selection within a tier is random. Expect literary vocabulary and names. See [sources and licensing](data/README.md).
+
+```lua
+require("monkeytype").setup({
+  mode = "words", words = 50, dictionary = "en5k",
+  recent = 15, adaptive = true, history = false,
+})
+```
+
+Recent-word avoidance checks base tokens before added punctuation. The window shrinks to at most the pool size minus one. A single-entry list repeats safely. Random number replacements can repeat. Time mode starts with 60 targets and appends one per accepted separator.
+
+F7 toggles adaptive practice in time and words. Each missed target contributes once per position, even if corrected. The plugin remembers up to 100 missed base words per dictionary in the current window, excluding numeric tokens. When generating a new target, half the draws try those misses first. Repeated misses carry more weight and the recent-word rule still applies. Tab generates fresh practice. Enter on results keeps the old prompt. Turning adaptation off suspends learning and weighting. Closing the window clears the counters. No adaptive data goes to disk.
+
+For a personal list, create a UTF-8 file with one token per line, for example `niño`, `café` and `Straße` on separate lines. Then use
+
+```lua
+require("monkeytype").setup({
+  mode = "words", dictionary = "local",
+  word_list = "~/practice.txt",
+})
+```
+
+Setup reads the file once, even if starting in another dictionary. Run setup again to reload. Relative paths use Neovim's working directory. Blank lines and exact duplicates are ignored. Use a regular file up to 1 MiB with 1–10,000 distinct entries of 1–64 single-cell characters each. Supported ranges are printable ASCII without spaces, U+00C0–024F and U+0370–052F. Use precomposed accents. Invalid files raise an error and leave the previous setup in place.
+
+To switch exercises, choose one of these independent examples.
+
+```lua
+require("monkeytype").setup({ mode = "code", language = "rust" })
+```
+
+```lua
+require("monkeytype").setup({ mode = "quote", quote_length = "long" })
+```
 
 ### Graph visibility
 
@@ -154,7 +198,7 @@ Each completed test appends a JSON line to `vim.fn.stdpath("data") .. "/monkeyty
 - **Unknown command** — Check `:echo exists(':Monkeytype')` (expect 2). Ensure your plugin manager loads the plugin or registers the command for lazy loading. Restart after installing a start package.
 - **Clipped window or hints** — Resize to at least 40 columns by 15 rows. Try 60 by 22 or larger for more hints. Narrow layouts can omit the F4 hint even when history is available.
 - **Unclear colors or broken bars** — Enable `:set termguicolors` in a true-color terminal and use a font with Unicode block characters.
-- **Keys do not register** — Stay in Normal mode. The test uses buffer-local mappings for printable ASCII and additional characters from custom text. Complex graphemes, IMEs and pasted input are unsupported. Check whether your terminal intercepts function keys.
+- **Keys do not register** — Stay in Normal mode. The test uses buffer-local mappings for printable ASCII and accented letters from built-in dictionaries and additional characters from local lists and custom text. Complex graphemes, IMEs and pasted input are unsupported. Check whether your terminal intercepts function keys.
 - **History write failed** — Inspect `:echo stdpath('data')` and check directory and file permissions, or disable history. The result is still visible.
 
 ## Development
