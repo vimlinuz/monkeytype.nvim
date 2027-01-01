@@ -109,6 +109,7 @@ require("monkeytype").setup({ graphs = { live = false } })
 | `numbers`         | boolean        | off (unset)              | Replace about one in five generated words with an integer from 1 to 999                                |
 | `theme`           | string or list | `"night"`                | `"night"`, `"paper"` or a [seven-color palette](#colors-and-caret)                                     |
 | `history`         | boolean        | `true`                   | Save completed runs and enable F4                                                                      |
+| `fullscreen`      | boolean        | `false`                  | Fill the editor above the command line with a borderless practice window                               |
 | `smooth`          | boolean        | `true`                   | Fade the previous caret cell on adjacent steps                                                         |
 | `graphs`          | table          | All four keys enabled    | Supply any subset of the following booleans                                                            |
 | `graphs.live`     | boolean        | `true`                   | Show charts while typing                                                                               |
@@ -175,6 +176,8 @@ require("monkeytype").setup({
   },
 })
 ```
+
+For a distraction-free view, use `require("monkeytype").setup({ fullscreen = true })`. The window follows editor resizes and keeps the text and graphs centered within 100 columns. Esc returns to your existing layout. The default centered window is at most 88 columns by 21 rows.
 
 The caret moves immediately in whole terminal cells. Eligible adjacent steps fade the previous cell over about 54 ms. New input cancels the fade. Wrapping and resizing snap into place. Set `smooth = false` to remove the trail.
 

@@ -16,6 +16,7 @@ local defaults = {
 	theme = "night",
 	history = true,
 	smooth = true,
+	fullscreen = false,
 	graphs = { live = true, results = true, wpm = true, accuracy = true },
 }
 local config = vim.deepcopy(defaults)
@@ -43,6 +44,7 @@ local function history()
 end
 function M.setup(opts)
 	local candidate = vim.tbl_deep_extend("force", defaults, opts or {})
+	assert(type(candidate.fullscreen) == "boolean", "Expected boolean fullscreen")
 	assert(type(candidate.adaptive) == "boolean", "Expected boolean adaptive")
 	assert(vim.tbl_contains(engine.languages, candidate.language), "Unknown code language")
 	assert(vim.tbl_contains(engine.lengths, candidate.quote_length), "Unknown quote length")
@@ -84,7 +86,18 @@ function M.setup(opts)
 	end
 	config = vim.deepcopy(candidate)
 end
-local function layout()
+local function layout(fullscreen)
+	if fullscreen then
+		return {
+			relative = "editor",
+			style = "minimal",
+			border = "none",
+			row = 0,
+			col = 0,
+			width = vim.o.columns,
+			height = math.max(1, vim.o.lines - vim.o.cmdheight),
+		}
+	end
 	local w = math.max(1, math.min(88, vim.o.columns - 4))
 	local h = math.max(1, math.min(21, vim.o.lines - 4))
 	return {
@@ -101,6 +114,8 @@ local function draw(s)
 	local graphs = o.graphs
 	local enabled = graphs.wpm or graphs.accuracy
 	local width, height = api.nvim_win_get_width(s.win), api.nvim_win_get_height(s.win)
+	local inset = math.max(0, math.floor((width - 100) / 2))
+	width = math.min(width, 100)
 	local lines, marks = {}, {}
 	local mid = math.floor(height / 2) + 1
 	if width < 36 or height < 11 then
@@ -121,7 +136,7 @@ local function draw(s)
 		for _, p in ipairs(parts) do
 			size = size + vim.fn.strdisplaywidth(p[1])
 		end
-		local start = left or math.max(0, math.floor((width - size) / 2))
+		local start = inset + (left or math.max(0, math.floor((width - size) / 2)))
 		local str = lines[y] .. string.rep(" ", math.max(0, start - vim.fn.strdisplaywidth(lines[y])))
 		for _, p in ipairs(parts) do
 			table.insert(marks, { y - 1, #str, #str + #p[1], p[2] })
@@ -274,7 +289,7 @@ local function draw(s)
 				line(y, rows[caret[1] + d], 3)
 			end
 		end
-		cy, cx = mid, 3 + caret[2]
+		cy, cx = mid, inset + 3 + caret[2]
 		label(
 			math.min(mid + 5, height - 1),
 			zen and t.start and "Enter finish"
@@ -352,7 +367,7 @@ function M.open()
 		opt = vim.deepcopy(config),
 	}
 	local o = s.opt
-	s.win = api.nvim_open_win(s.buf, true, layout())
+	s.win = api.nvim_open_win(s.buf, true, layout(o.fullscreen))
 	current = s
 	vim.bo[s.buf].bufhidden = "wipe"
 	vim.bo[s.buf].undolevels = -1
@@ -620,7 +635,7 @@ function M.open()
 		callback = function()
 			if current == s and api.nvim_win_is_valid(s.win) then
 				s.previous = nil
-				api.nvim_win_set_config(s.win, layout())
+				api.nvim_win_set_config(s.win, layout(o.fullscreen))
 				render()
 			end
 		end,

@@ -166,5 +166,26 @@ for _, size in ipairs({ { 40, 15 }, { 96, 30 } }) do
 		keys("<Esc>")
 	end
 end
+assert(not pcall(plugin.setup, { fullscreen = "yes" }))
+local layout = vim.fn.winlayout()
+local status, cmd = vim.o.laststatus, vim.o.cmdheight
+for _, full in ipairs({ true, false }) do
+	resize(160, 44)
+	plugin.setup({ mode = "custom", text = "cat dog", history = false, fullscreen = full })
+	plugin.open()
+	local cfg = api.nvim_win_get_config(0)
+	assert(cfg.width == (full and 160 or 88) and cfg.height == (full and 44 - cmd or 21))
+	if full then
+		assert(cfg.row == 0 and cfg.col == 0 and cfg.border == "none" and api.nvim_win_get_cursor(0)[2] == 33)
+	end
+	keys("bad <C-w>cat ")
+	resize(48, 18)
+	assert(api.nvim_win_get_width(0) == (full and 48 or 44))
+	fits()
+	keys("dog")
+	assert(has("FINISH"))
+	keys("<Esc>")
+	assert(vim.deep_equal(layout, vim.fn.winlayout()) and status == vim.o.laststatus and cmd == vim.o.cmdheight)
+end
 dofile("tests/practice.lua")
 print("Tests passed")
