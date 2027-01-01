@@ -189,8 +189,8 @@ local function draw(s)
 				)
 				line(math.max(2, mid - 5), {
 					{ tostring(o[o.mode]) .. (timed and "s" or " words"), "Text" },
-					{ "    punctuation", o.punctuation and "Accent" or "Muted" },
-					{ "    123", o.numbers and "Accent" or "Muted" },
+					{ "  punctuation", o.punctuation and "Accent" or "Muted" },
+					{ "  123", o.numbers and "Accent" or "Muted" },
 				})
 			elseif o.mode == "code" then
 				label(math.max(2, mid - 5), "↑ ↓ language   " .. o.language, "Text")

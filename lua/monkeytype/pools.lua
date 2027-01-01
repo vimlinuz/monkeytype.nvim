@@ -38,7 +38,7 @@ function M.load(path)
 	return words, table.concat(vim.tbl_keys(chars))
 end
 function M.lines(key)
-	local path = vim.api.nvim_get_runtime_file("data/" .. key .. ".txt", false)[1]
+	local path = vim.api.nvim_get_runtime_file("data/monkeytype/" .. key .. ".txt", false)[1]
 	return vim.fn.readfile(assert(path, "Missing practice data " .. key))
 end
 function M.get(name)
